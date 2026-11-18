@@ -785,8 +785,39 @@
       <Item Key="floor_effect_1" ID="FLOOR_EFFECT_1" Name="Steep/Slippery Slope" Index="1"/>
       <Item Key="floor_effect_2" ID="FLOOR_EFFECT_2" Name="Walkable (Preserves Exit Flags)" Index="2"/>
   </Enum>
+  <Enum Key="wall_type" ID="WallType">
+      <Item Key="wall_type_0" ID="WALL_TYPE_0" Index="0"/>
+      <Item Key="wall_type_1" ID="WALL_TYPE_1" Index="1"/>
+      <Item Key="wall_type_2" ID="WALL_TYPE_2" Index="2"/>
+      <Item Key="wall_type_3" ID="WALL_TYPE_3" Index="3"/>
+      <Item Key="wall_type_4" ID="WALL_TYPE_4" Index="4"/>
+      <Item Key="wall_type_5" ID="WALL_TYPE_5" Index="5"/>
+      <Item Key="wall_type_6" ID="WALL_TYPE_6" Index="6"/>
+      <Item Key="wall_type_7" ID="WALL_TYPE_7" Index="7"/>
+      <Item Key="wall_type_8" ID="WALL_TYPE_8" Index="8"/>
+      <Item Key="wall_type_9" ID="WALL_TYPE_9" Index="9"/>
+      <Item Key="wall_type_10" ID="WALL_TYPE_10" Index="10"/>
+      <Item Key="wall_type_11" ID="WALL_TYPE_11" Index="11"/>
+      <Item Key="wall_type_12" ID="WALL_TYPE_12" Index="12"/>
+  </Enum>
+  <Enum Key="conveyor_speed" ID="ConveyorSpeed">
+      <Item Key="conveyor_speed_disabled" ID="CONVEYOR_SPEED_DISABLED" Index="0"/>
+      <Item Key="conveyor_speed_slow" ID="CONVEYOR_SPEED_SLOW" Index="1"/>
+      <Item Key="conveyor_speed_medium" ID="CONVEYOR_SPEED_MEDIUM" Index="2"/>
+      <Item Key="conveyor_speed_fast" ID="CONVEYOR_SPEED_FAST" Index="3"/>
+  </Enum>
   <Enum Key="global_object" ID="GlobalObjects">
     <Item Key="gameplay_field_keep" ID="GAMEPLAY_FIELD_KEEP" Name="Overworld" Index="1"/>
     <Item Key="gameplay_dangeon_keep" ID="GAMEPLAY_DANGEON_KEEP" Name="Dungeon" Index="2"/>
+  </Enum>
+  <Enum Key="anim_mats_type" ID="AnimatedMatType">
+      <!-- see `sMatAnimDrawHandlers` in `z_scene_proc.c` -->
+      <Item Key="anim_mat_type_tex_scroll" ID="ANIM_MAT_TYPE_TEX_SCROLL" Name="Draw Texture Scroll" Index="0"/>
+      <Item Key="anim_mat_type_two_tex_scroll" ID="ANIM_MAT_TYPE_TWO_TEX_SCROLL" Name="Draw Two Texture Scroll" Index="1"/>
+      <Item Key="anim_mat_type_color" ID="ANIM_MAT_TYPE_COLOR" Name="Draw Color" Index="2"/>
+      <Item Key="anim_mat_type_color_lerp" ID="ANIM_MAT_TYPE_COLOR_LERP" Name="Draw Color Lerp" Index="3"/>
+      <Item Key="anim_mat_type_color_nonlinear_interp" ID="ANIM_MAT_TYPE_COLOR_NON_LINEAR_INTERP" Name="Draw Color Non-Linear Interp" Index="4"/>
+      <Item Key="anim_mat_type_tex_cycle" ID="ANIM_MAT_TYPE_TEX_CYCLE" Name="Draw Texture Cycle" Index="5"/>
+      <Item Key="anim_mat_type_none" ID="ANIM_MAT_TYPE_NONE" Name="Nothing" Index="6"/>
   </Enum>
 </Table>
