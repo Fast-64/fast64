@@ -2906,7 +2906,6 @@ class SM64_ActImport(Operator):
         rt_col = context.collection
         props = scene.fast64.sm64.importer
 
-        rom_path = get_and_check_rom(scene)
         decomp_path = Path(bpy.path.abspath(scene.fast64.sm64.decomp_path))
 
         group_prefix = props.group_prefix
@@ -2941,6 +2940,7 @@ class SM64_ActImport(Operator):
             models = construct_model_data_from_file(model_data_paths, scene, decomp_path)
         elif props.import_target == "Binary":
             # levels need to be parsed to get the rom bank loads, choose level object is used in
+            rom_path = get_and_check_rom(scene)
             lvl = parse_level_script(None, None, rom_path, scene, rt_col)
             # check if actor has collision data
             if props.col_data:
@@ -3005,7 +3005,10 @@ class SM64_LvlImport(Operator):
         else:
             obj_col = gfx_col = col_col = None
 
-        rom_path = get_and_check_rom(scene)
+        if props.import_target == "Binary":
+            rom_path = get_and_check_rom(scene)
+        else:
+            rom_path = ""
         decomp_path = Path(bpy.path.abspath(scene.fast64.sm64.decomp_path))
         level_data_path, script_path, geo_path = get_operator_paths(props, decomp_path)
         lvl = parse_level_script(script_path, decomp_path, rom_path, scene, col)
@@ -3082,7 +3085,10 @@ class SM64_LvlGfxImport(Operator):
         else:
             gfx_col = None
 
-        rom_path = get_and_check_rom(scene)
+        if props.import_target == "Binary":
+            rom_path = get_and_check_rom(scene)
+        else:
+            rom_path = ""
         decomp_path = Path(bpy.path.abspath(scene.fast64.sm64.decomp_path))
         model_data_path, script_path, geo_path = get_operator_paths(props, decomp_path)
         lvl = parse_level_script(script_path, decomp_path, rom_path, scene, gfx_col)
@@ -3108,7 +3114,10 @@ class SM64_LvlColImport(Operator):
         else:
             col_col = None
 
-        rom_path = get_and_check_rom(scene)
+        if props.import_target == "Binary":
+            rom_path = get_and_check_rom(scene)
+        else:
+            rom_path = ""
         decomp_path = Path(bpy.path.abspath(scene.fast64.sm64.decomp_path))
         level_data_path, script_path, _ = get_operator_paths(props, decomp_path)
         lvl = parse_level_script(script_path, decomp_path, rom_path, scene, col_col)
@@ -3130,7 +3139,10 @@ class SM64_ObjImport(Operator):
         else:
             obj_col = None
 
-        rom_path = get_and_check_rom(scene)
+        if props.import_target == "Binary":
+            rom_path = get_and_check_rom(scene)
+        else:
+            rom_path = ""
         decomp_path = Path(bpy.path.abspath(scene.fast64.sm64.decomp_path))
         _, script_path, _ = get_operator_paths(props, decomp_path)
         lvl = parse_level_script(script_path, decomp_path, rom_path, scene, obj_col)

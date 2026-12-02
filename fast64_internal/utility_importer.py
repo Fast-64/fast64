@@ -10,7 +10,7 @@ from typing import TextIO, Any, Union
 from collections.abc import Sequence
 from traceback import format_exc
 
-from .utility import transform_mtx_blender_to_n64
+from .utility import transform_mtx_blender_to_n64, hexOrDecInt
 
 
 # ------------------------------------------------------------------------
@@ -363,7 +363,8 @@ class DataParser(BinProcess):
             * jumps enter new recursion depth of parser, new stream is entered -> parse_stream_from_start
             * repeat until _break_parse, exit single recursion depth, use ParseException to fully exit recursion
         """
-        parser = self.parsed_streams.get(entry_id)
+        # deal with rare nonsense of ptr dereferencing/casting arithmatic and such in entries
+        parser = self.parsed_streams.get(parse_ptr(entry_id))
         if not parser:
             self.parsed_streams[entry_id] = (parser := Parser(dat_stream))
         for line in parser.stream():
@@ -482,6 +483,26 @@ class DataParser(BinProcess):
 # ------------------------------------------------------------------------
 #    C file scrubbing/processing
 # ------------------------------------------------------------------------
+
+
+def parse_ptr(entry_id: str):
+    """c macro may have arithmatic or casting that needs to be cleaned, like koopa without shell
+    first check for casts at the start of the arg -> use of ()
+    then check for math operators and split -> use of +-*/
+        if math in line then fail, not realistic to resolve
+    always warn user if any math is happening and tell them to manually resolve
+    pointers in file or comment out line
+    """
+    if type(entry_id) is not str:
+        return entry_id
+    entry_id = re.sub("^\(.*\)", "", entry_id)  # rm casts
+    ptrs = re.split("[+\-*\/]", entry_id)
+    if len(ptrs) == 1:
+        return entry_id
+    # there are operators in ptr, warning required
+    print(f"WARNING: pointer has arithmatic in line which cannot be resolved, manually resolve line and then re-import")
+    print(f"{entry_id} cannot have math operators (+-*/) in line and must point to real data in C file")
+    return entry_id
 
 
 def evaluate_macro(line: str, macro_check: str):

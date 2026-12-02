@@ -149,7 +149,6 @@ def convert_byte_stream(
 
 
 def convert_tex_bin(fmt: str, width: int, height: int, im_siz: int, byte_stream: bytes, pal_stream: bytes = None):
-    # I dislike this formulation but calling globals() is worse
     funcs = {
         "G_IM_FMT_CI": convert_CI_tex,
         "G_IM_FMT_I": convert_I_tex,
@@ -161,7 +160,6 @@ def convert_tex_bin(fmt: str, width: int, height: int, im_siz: int, byte_stream:
 
 
 def convert_tex_c(fmt: str, width: int, height: int, im_siz: int, byte_stream: bytes, pal_stream: bytes = None):
-    # I dislike this formulation but calling globals() is worse
     funcs = {
         "G_IM_FMT_CI": convert_CI_tex,
         "G_IM_FMT_I": convert_I_tex,
@@ -173,26 +171,3 @@ def convert_tex_c(fmt: str, width: int, height: int, im_siz: int, byte_stream: b
         pal_stream = bytes([int(a.strip(), 0x10) for a in pal_stream.split(",") if "0x" in a])
     im_siz = int(re.search("\d+", im_siz).group())
     return funcs.get(fmt)(int(width), int(height), im_siz, byte_stream, pal_stream)
-
-
-if __name__ == "__main__":
-    textures = dict()
-    # with open("tmp_tex_examples.c", "r", newline="") as c_file:
-    #     # For textures, try u8, and s16 aswell
-    #     textures.update(
-    #         get_data_types_from_file(
-    #             c_file,
-    #             {
-    #                 "Texture": [None, None],
-    #                 "u8": [None, None],
-    #                 "s16": [None, None],
-    #             },
-    #         )
-    #     )
-    # print(list(textures.keys()))
-    # pal = textures["jrb_dl_E050_O021_CI_ci4_pal_rgba16"]
-    # tex = textures["jrb_dl_E050_O021_CI_ci4"]
-    # pal_stream = bytes([int(a.strip(), 0x10) for a in pal.var_data[0].split(",") if "0x" in a])
-    # tex_stream = bytes([int(a.strip(), 0x10) for a in tex.var_data[0].split(",") if "0x" in a])
-    # im = convert_tex("CI", 4, 4, 4, pal_stream, tex_stream)
-    # print(im)
