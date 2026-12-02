@@ -6,14 +6,8 @@ from bpy.utils import register_class, unregister_class
 
 from ...game_data import game_data
 from ...utility import prop_split
-from ..utility import drawEnumWithCustom
-from .constants import (
-    ootEnumWallSetting,
-    ootEnumConveyer,
-    enum_conveyor_speed,
-    ootEnumCollisionTerrain,
-    ootEnumCollisionSound,
-)
+from ..utility import drawEnumWithCustom, is_oot_features
+from .constants import ootEnumConveyer
 
 
 class OOTCollisionExportSettings(PropertyGroup):
@@ -48,11 +42,20 @@ class OOTCameraPositionProperty(PropertyGroup):
     camSTypeCustom: StringProperty(default="CAM_SET_NONE")
     hasPositionData: BoolProperty(default=True, name="Has Position Data")
 
+    # MM features
+    is_actor_cs_cam: BoolProperty(default=False, name="Is Actor CS Camera")
+
     def draw_props(self, layout: UILayout, cameraObj: Object):
         drawEnumWithCustom(layout, self, "camSType", "Camera S Type", "")
         prop_split(layout, self, "index", "Camera Index")
-        layout.prop(self, "hasPositionData")
-        if self.hasPositionData:
+
+        if not is_oot_features():
+            layout.prop(self, "is_actor_cs_cam")
+
+        if is_oot_features() or not self.is_actor_cs_cam:
+            layout.prop(self, "hasPositionData")
+
+        if self.hasPositionData and (is_oot_features() or not self.is_actor_cs_cam):
             prop_split(layout, cameraObj.data, "angle", "Field Of View")
             prop_split(layout, self, "bgImageOverrideIndex", "BG Index Override")
 
@@ -69,7 +72,7 @@ class OOTMaterialCollisionProperty(PropertyGroup):
     floorSettingCustom: StringProperty(default="0x00")
     floorSetting: EnumProperty(items=lambda self, context: game_data.z64.get_enum("floor_property"), default=1)
     wallSettingCustom: StringProperty(default="0x00")
-    wallSetting: EnumProperty(items=ootEnumWallSetting, default="0x00")
+    wallSetting: EnumProperty(items=lambda self, context: game_data.z64.get_enum("wall_type"), default=1)
     floorPropertyCustom: StringProperty(default="0x00")
     floorProperty: EnumProperty(items=lambda self, context: game_data.z64.get_enum("floor_type"), default=1)
     exitID: IntProperty(default=0, min=0)
@@ -77,16 +80,16 @@ class OOTMaterialCollisionProperty(PropertyGroup):
     isWallDamage: BoolProperty()
     conveyorOption: EnumProperty(items=ootEnumConveyer)
     conveyorRotation: FloatProperty(min=0, max=2 * math.pi, subtype="ANGLE")
-    conveyorSpeed: EnumProperty(items=enum_conveyor_speed, default="0x00")
+    conveyorSpeed: EnumProperty(items=lambda self, context: game_data.z64.get_enum("conveyor_speed"), default=1)
     conveyorSpeedCustom: StringProperty(default="0x00")
     conveyorKeepMomentum: BoolProperty()
     hookshotable: BoolProperty()
     echo: StringProperty(default="0x00")
     lightingSetting: IntProperty(default=0, min=0)
     terrainCustom: StringProperty(default="0x00")
-    terrain: EnumProperty(items=ootEnumCollisionTerrain, default="0x00")
+    terrain: EnumProperty(items=lambda self, context: game_data.z64.get_enum("floor_effect"), default=1)
     soundCustom: StringProperty(default="0x00")
-    sound: EnumProperty(items=ootEnumCollisionSound, default="0x00")
+    sound: EnumProperty(items=lambda self, context: game_data.z64.get_enum("surface_material"), default=1)
 
     def draw_props(self, layout: UILayout):
         layout.prop(
@@ -96,31 +99,34 @@ class OOTMaterialCollisionProperty(PropertyGroup):
             icon="TRIA_DOWN" if self.expandTab else "TRIA_RIGHT",
         )
         if self.expandTab:
-            prop_split(layout, self, "exitID", "Exit ID")
-            prop_split(layout, self, "cameraID", "Camera ID")
+            prop_split(layout, self, "exitID", "Exit Index")
+            prop_split(layout, self, "cameraID", "Camera Index")
+            prop_split(layout, self, "lightingSetting", "Lighting Index")
             prop_split(layout, self, "echo", "Echo")
-            prop_split(layout, self, "lightingSetting", "Lighting")
-            drawEnumWithCustom(layout, self, "terrain", "Terrain", "")
-            drawEnumWithCustom(layout, self, "sound", "Sound", "")
+
+            enum_box = layout.box().column()
+            enum_box.label(text="Surface Settings")
+            drawEnumWithCustom(enum_box, self, "floorProperty", "Floor Type", "", "floorPropertyCustom")
+            drawEnumWithCustom(enum_box, self, "floorSetting", "Floor Property", "", "floorSettingCustom")
+            drawEnumWithCustom(enum_box, self, "terrain", "Floor Effect", "", "terrainCustom")
+            drawEnumWithCustom(enum_box, self, "sound", "Surface Material", "", "soundCustom")
+            drawEnumWithCustom(enum_box, self, "wallSetting", "Wall Type", "")
 
             layout.prop(self, "eponaBlock", text="Blocks Epona")
             layout.prop(self, "decreaseHeight", text="Decrease Height 1 Unit")
             layout.prop(self, "isWallDamage", text="Is Wall Damage")
             layout.prop(self, "hookshotable", text="Hookshotable")
-
-            drawEnumWithCustom(layout, self, "floorSetting", "Floor Property", "")
-            drawEnumWithCustom(layout, self, "wallSetting", "Wall Setting", "")
-            drawEnumWithCustom(layout, self, "floorProperty", "Floor Type", "")
-
             layout.prop(self, "ignoreCameraCollision", text="Ignore Camera Collision")
             layout.prop(self, "ignoreActorCollision", text="Ignore Actor Collision")
             layout.prop(self, "ignoreProjectileCollision", text="Ignore Projectile Collision")
-            prop_split(layout, self, "conveyorOption", "Conveyor Option")
+
+            conveyor_box = layout.box().column()
+            prop_split(conveyor_box, self, "conveyorOption", "Conveyor Option")
             if self.conveyorOption != "None":
-                prop_split(layout, self, "conveyorRotation", "Conveyor Rotation")
-                drawEnumWithCustom(layout, self, "conveyorSpeed", "Conveyor Speed", "")
+                prop_split(conveyor_box, self, "conveyorRotation", "Conveyor Rotation")
+                drawEnumWithCustom(conveyor_box, self, "conveyorSpeed", "Conveyor Speed", "")
                 if self.conveyorSpeed != "Custom":
-                    layout.prop(self, "conveyorKeepMomentum", text="Keep Momentum")
+                    conveyor_box.prop(self, "conveyorKeepMomentum", text="Keep Momentum")
 
 
 class OOTWaterBoxProperty(PropertyGroup):
@@ -138,7 +144,6 @@ class OOTWaterBoxProperty(PropertyGroup):
 
 
 oot_col_classes = (
-    OOTCollisionExportSettings,
     OOTCameraPositionProperty,
     OOTMaterialCollisionProperty,
     OOTWaterBoxProperty,

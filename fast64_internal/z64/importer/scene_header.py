@@ -7,12 +7,12 @@ from pathlib import Path
 from typing import Optional
 
 from ...game_data import game_data
-from ...utility import PluginError, get_new_empty_object, parentObject, hexOrDecInt, gammaInverse
+from ...utility import PluginError, get_new_empty_object, parentObject, hexOrDecInt
 from ...f3d.f3d_parser import parseMatrices
 from ..exporter.scene.general import EnvLightSettings
 from ..model_classes import OOTF3DContext
 from ..scene.properties import OOTSceneHeaderProperty, OOTLightProperty
-from ..utility import setCustomProperty, is_hackeroot, getEnumIndex
+from ..utility import setCustomProperty, is_hackeroot, getEnumIndex, parseColor
 from .constants import headerNames
 from .utility import getDataMatch, stripName
 from .classes import SharedSceneData
@@ -29,10 +29,6 @@ from ..constants import (
     ootEnumNaviHints,
     ootEnumSkyboxLighting,
 )
-
-
-def parseColor(values: tuple[int, int, int]) -> tuple[float, float, float]:
-    return tuple(gammaInverse([value / 0xFF for value in values]))
 
 
 def parseDirection(index: int, values: tuple[int, int, int]) -> tuple[float, float, float] | int:
@@ -425,6 +421,45 @@ def parse_animated_material(anim_mat: Z64_AnimatedMaterial, scene_data: str, lis
                 cycle_entry.texture_index = frame_num
 
 
+def parse_cs_script_list(
+    scene_obj: bpy.types.Object, header_index: int, scene_data: str, list_name: str, expected_count: int
+):
+    data_match = getDataMatch(scene_data, list_name, "CutsceneScriptEntry", "scripted cs list")
+    cs_data = data_match.strip().replace(" ", "").replace("{", "").replace("}", "").split("\n")
+
+    # note: if we want to import cutscenes all the scripts are gonna be processed before the scene is
+    cs_map: dict[str, bpy.types.Object] = {
+        cs_obj.name.removeprefix("Cutscene."): cs_obj
+        for cs_obj in bpy.data.objects
+        if cs_obj.type == "EMPTY" and cs_obj.ootEmptyType == "Cutscene"
+    }
+
+    assert len(cs_data) == expected_count
+    for data in cs_data:
+        split = data.removesuffix(",").split(",")
+        cs_obj = cs_map[split[0]]
+        props = cs_obj.ootCutsceneProperty
+
+        props.next_entrance = split[1]
+        props.play_on_spawn = int(split[2], base=16)
+
+        if split[3].startswith("0x"):
+            props.spawn_flag_type = "CS_SPAWN_FLAG_ONCE"
+            props.spawn_flag = split[3]
+        else:
+            assert split[3].startswith("CS_SPAWN_FLAG_")
+            props.spawn_flag_type = split[3]
+
+        main_scene_props = scene_obj.ootSceneHeader
+        if header_index == 0:
+            extracs_props = main_scene_props.extraCutscenes
+        else:
+            extracs_props = scene_obj.ootAlternateSceneHeaders.cutsceneHeaders[header_index - 1].extraCutscenes
+
+        new_entry = extracs_props.add()
+        new_entry.csObject = cs_obj
+
+
 def parseSceneCommands(
     sceneName: Optional[str],
     sceneObj: Optional[bpy.types.Object],
@@ -480,7 +515,7 @@ def parseSceneCommands(
             else:
                 enum_id = game_data.z64.enums.enumByKey["seq_id"].item_by_index[int(args[2])].id
 
-            setCustomProperty(sceneHeader, "musicSeq", enum_id, game_data.z64.get_enum("musicSeq"))
+            setCustomProperty(sceneHeader, "musicSeq", enum_id, game_data.z64.get_enum("seq_id"))
             command_list.remove(command)
         elif command == "SCENE_CMD_ROOM_LIST":
             # Delay until actor cutscenes are processed
@@ -562,6 +597,10 @@ def parseSceneCommands(
             if command == "SCENE_CMD_ANIMATED_MATERIAL_LIST":
                 if sharedSceneData.includeAnimatedMats:
                     parse_animated_material(sceneHeader.animated_material, sceneData, stripName(args[0]))
+                command_list.remove(command)
+            elif command == "SCENE_CMD_CUTSCENE_SCRIPT_LIST":
+                if sharedSceneData.includeCutscenes:
+                    parse_cs_script_list(sceneObj, headerIndex, sceneData, stripName(args[1]), hexOrDecInt(args[0]))
                 command_list.remove(command)
 
     if "SCENE_CMD_ROOM_LIST" in delayed_commands:

@@ -100,7 +100,7 @@ def ootProcessBone(
             )
         else:
             # Dummy data, only used so that name is set correctly
-            mesh = FMesh(bone.ootBone.customDLName, DLFormat.Static)
+            mesh = FMesh(bone.ootBone.customDLName, DLFormat.Static, drawLayer=drawLayer)
 
     DL = None
     if mesh is not None:
@@ -170,6 +170,7 @@ def ootConvertArmatureToSkeleton(
         meshObj = meshObjs[0]
 
         vertexGroupInfo = getGroupIndices(armatureObj, meshObj, getGroupIndexFromname(meshObj, startBoneName))
+        meshObj.data.calc_loop_triangles()
         skeleton = ootConstructSkeleton(name, armatureObj, meshObj.data.loop_triangles, vertexGroupInfo)
         meshInfo = getInfoDict(meshObj, vertexGroupInfo)
 
@@ -264,7 +265,7 @@ def ootConvertArmatureToC(
     removeVanillaData = settings.removeVanillaData
     optimize = settings.optimize
 
-    fModel = OOTModel(skeletonName, DLFormat, drawLayer)
+    fModel = OOTModel(skeletonName, DLFormat, drawLayer, context="skeleton")
     skeleton, fModel = ootConvertArmatureToSkeletonWithMesh(
         originalArmatureObj, convertTransformMatrix, fModel, skeletonName, not savePNG, drawLayer, optimize
     )
@@ -326,6 +327,7 @@ def ootConvertArmatureToC(
     )
     skeletonC = skeleton.toC()
 
+    fModel.add_refs_externs(data)
     data.append(exportData.all())
     data.append(skeletonC)
 

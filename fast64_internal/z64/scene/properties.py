@@ -23,7 +23,6 @@ from ..utility import onMenuTabChange, onHeaderMenuTabChange, drawEnumWithCustom
 from ..animated_mats.properties import Z64_AnimatedMaterial
 
 from ..constants import (
-    ootEnumMusicSeq,
     ootEnumSceneID,
     ootEnumGlobalObject,
     ootEnumNaviHints,
@@ -271,9 +270,11 @@ class OOTSceneHeaderProperty(PropertyGroup):
     expandTab: BoolProperty(name="Expand Tab")
     usePreviousHeader: BoolProperty(name="Use Previous Header", default=True)
 
-    globalObject: EnumProperty(name="Global Object", default="OBJECT_GAMEPLAY_DANGEON_KEEP", items=ootEnumGlobalObject)
+    globalObject: EnumProperty(
+        name="Global Object", default=2, items=lambda self, context: game_data.z64.get_enum("globalObject")
+    )
     globalObjectCustom: StringProperty(name="Global Object Custom", default="0x00")
-    naviCup: EnumProperty(name="Navi Hints", default="0x00", items=ootEnumNaviHints)
+    naviCup: EnumProperty(name="Navi Hints", default="NAVI_QUEST_HINTS_NONE", items=ootEnumNaviHints)
     naviCupCustom: StringProperty(name="Navi Hints Custom", default="0x00")
 
     skyboxID: EnumProperty(name="Skybox", items=lambda self, context: game_data.z64.get_enum("skybox"), default=2)
@@ -297,7 +298,9 @@ class OOTSceneHeaderProperty(PropertyGroup):
     cameraMode: EnumProperty(name="Camera Mode", items=ootEnumCameraMode, default="0x00")
     cameraModeCustom: StringProperty(name="Camera Mode Custom", default="0x00")
 
-    musicSeq: EnumProperty(name="Music Sequence", items=ootEnumMusicSeq, default="NA_BGM_FIELD_LOGIC")
+    musicSeq: EnumProperty(
+        name="Music Sequence", items=lambda self, context: game_data.z64.get_enum("seq_id"), default=1
+    )
     musicSeqCustom: StringProperty(name="Music Sequence ID", default="0x00")
     nightSeq: EnumProperty(
         name="Nighttime SFX", items=lambda self, context: game_data.z64.get_enum("nature_id"), default=1
@@ -458,20 +461,27 @@ class OOTSceneHeaderProperty(PropertyGroup):
         elif menuTab == "Cutscene":
             cutscene = layout.column()
             r = cutscene.row()
-            r.prop(self, "writeCutscene", text="Write Cutscene")
-            if self.writeCutscene:
-                r.prop(self, "csWriteType", text="Data")
-                if self.csWriteType == "Custom":
-                    cutscene.prop(self, "csWriteCustom")
-                else:
-                    cutscene.prop(self, "csWriteObject")
 
-            if headerIndex is None or headerIndex == 0:
-                cutscene.label(text="Extra cutscenes (not in any header):")
+            if game_data.z64.is_oot():
+                r.prop(self, "writeCutscene", text="Write Cutscene")
+
+                if self.writeCutscene:
+                    r.prop(self, "csWriteType", text="Data")
+                    if self.csWriteType == "Custom":
+                        cutscene.prop(self, "csWriteCustom")
+                    else:
+                        cutscene.prop(self, "csWriteObject")
+
+            if headerIndex is None or headerIndex == 0 or game_data.z64.is_mm():
+                if game_data.z64.is_oot():
+                    cutscene.label(text="Extra cutscenes (not in any header):")
+                else:
+                    cutscene.label(text="Scripted Cutscene List:")
+
                 for i in range(len(self.extraCutscenes)):
                     box = cutscene.box().column()
                     drawCollectionOps(box, i, "extraCutscenes", None, obj.name, True)
-                    box.prop(self.extraCutscenes[i], "csObject", text="CS obj")
+                    box.prop(self.extraCutscenes[i], "csObject", text="CS Object")
                 if len(self.extraCutscenes) == 0:
                     drawAddButton(cutscene, 0, "extraCutscenes", 0, obj.name)
 
@@ -646,6 +656,15 @@ class OOTImportSceneSettingsProperty(PropertyGroup):
     includeCutscenes: BoolProperty(name="Cutscenes", default=False)
     includeAnimatedMats: BoolProperty(name="Animated Materials", default=False)
     option: EnumProperty(items=ootEnumSceneID, default="SCENE_DEKU_TREE")
+    ignore_segments: BoolProperty(
+        name="Ignore DL Segments",
+        description=(
+            "Whether to ignore jumps to segmented addresses (like gsSPSegment(0x08000000)), "
+            "instead of importing them as Dynamic Material Properties. "
+            "This ignore option can be used to work around the importer wrongly setting some materials' segments"
+        ),
+        default=False,
+    )
 
     def draw_props(self, layout: UILayout, sceneOption: str):
         col = layout.column()
@@ -669,6 +688,7 @@ class OOTImportSceneSettingsProperty(PropertyGroup):
             includeButtons4.prop(self, "includeAnimatedMats", toggle=1)
 
         col.prop(self, "isCustomDest")
+        col.prop(self, "ignore_segments")
 
         if self.isCustomDest:
             prop_split(col, self, "destPath", "Directory")
@@ -690,7 +710,6 @@ classes = (
     OOTExtraCutsceneProperty,
     OOTSceneHeaderProperty,
     OOTAlternateSceneHeaderProperty,
-    OOTBootupSceneOptions,
     OOTRemoveSceneSettingsProperty,
     OOTExportSceneSettingsProperty,
     OOTImportSceneSettingsProperty,

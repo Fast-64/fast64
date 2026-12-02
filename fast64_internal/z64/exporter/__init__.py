@@ -3,6 +3,7 @@ import os
 
 from mathutils import Matrix
 from bpy.types import Object
+from ...game_data import game_data
 from ...f3d.f3d_gbi import DLFormat, TextureExportSettings
 from ..model_classes import OOTModel
 from ..f3d_writer import writeTextureArraysNew, writeTextureArraysExisting1D
@@ -53,7 +54,7 @@ class SceneExport:
     """This class is the main exporter class, it handles generating the C data and writing the files"""
 
     @staticmethod
-    def create_scene(originalSceneObj: Object, transform: Matrix, exportInfo: ExportInfo) -> Scene:
+    def create_scene(originalSceneObj: Object, transform: Matrix, exportInfo: ExportInfo):
         """Returns and creates scene data"""
         # init
         if originalSceneObj.type != "EMPTY" or originalSceneObj.ootEmptyType != "Scene":
@@ -70,13 +71,13 @@ class SceneExport:
 
         try:
             sceneName = f"{toAlnum(exportInfo.name)}_scene"
-            newScene = Scene.new(
+            newScene, degen_tris_found_in = Scene.new(
                 sceneName,
                 originalSceneObj,
                 sceneObj,
                 transform,
                 exportInfo,
-                OOTModel(f"{sceneName}_dl", DLFormat.Static, False),
+                OOTModel(f"{sceneName}_dl", DLFormat.Static, False, context="scene"),
             )
             newScene.validateScene()
 
@@ -85,7 +86,7 @@ class SceneExport:
         finally:
             ootCleanupScene(originalSceneObj, allObjs)
 
-        return newScene
+        return newScene, degen_tris_found_in
 
     @staticmethod
     def export(originalSceneObj: Object, transform: Matrix, exportInfo: ExportInfo):
@@ -93,8 +94,10 @@ class SceneExport:
         # circular import fixes
         from .decomp_edit.config import Config
 
+        game_data.z64.update(bpy.context, None)
+
         checkObjectReference(originalSceneObj, "Scene object")
-        scene = SceneExport.create_scene(originalSceneObj, transform, exportInfo)
+        scene, degen_tris_found_in = SceneExport.create_scene(originalSceneObj, transform, exportInfo)
 
         isCustomExport = exportInfo.isCustomExportPath
         exportPath = exportInfo.exportPath
@@ -135,3 +138,5 @@ class SceneExport:
                 f"ENTR_{sceneName.upper()}_{hackerootBootOption.spawnIndex}",
                 hackerootBootOption,
             )
+
+        return degen_tris_found_in

@@ -5,7 +5,7 @@ import re
 from bpy.types import MeshLoop, MeshLoopTriangle
 import mathutils
 
-from enum import Enum
+from enum import Enum, IntEnum
 from typing import Union, Optional, NamedTuple, Generic, TypeVar
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -378,8 +378,8 @@ class OOTVtxList(VtxList):
 class SkinAnimData(FMesh):
     """subclass of FMesh for exporting SkinAnimatedLimbData"""
 
-    def __init__(self, name: str, DLFormat: DLFormat) -> None:
-        super().__init__(name, DLFormat)
+    def __init__(self, name: str, DLFormat: DLFormat, drawLayer=None) -> None:
+        super().__init__(name, DLFormat, drawLayer=drawLayer)
         self.namePrefix = name.partition("mesh")[0]
         self.name = self.namePrefix + "SkinAnimatedLimbData"
         self.vtxList: OOTVtxList = OOTVtxList("(Vtx*)0x08000000")
@@ -563,10 +563,13 @@ class OOTTriangleConverter(TriangleConverter):
 
 
 class OOTModel(FModel):
-    def __init__(self, name, DLFormat, drawLayerOverride, draw_config: Optional[str] = None):
+    def __init__(
+        self, name, DLFormat, drawLayerOverride, draw_config: Optional[str] = None, context: str = "undefined"
+    ):
         self.drawLayerOverride = drawLayerOverride
         self.flipbooks: list[TextureFlipbook] = []
         self.draw_config = draw_config
+        self.context = context  # ["skeleton", "scene", "dl"]
 
         FModel.__init__(self, name, DLFormat, GfxMatWriteMethod.WriteAll)
 
@@ -801,15 +804,15 @@ class LimbType(str, Enum):
     SKIN = "Skin"
 
 
-class LimbSkinType(str, Enum):
+class LimbSkinType(IntEnum):
     # Contains no mesh data, segment is NULL
-    EMPTY = "0"
+    EMPTY = 0
     # Contains the smooth skinned mesh data, segment is SkinAnimatedLimbData
-    SKIN_LIMB_TYPE_ANIMATED = "SKIN_LIMB_TYPE_ANIMATED"
+    SKIN_LIMB_TYPE_ANIMATED = 4
     # Is a limb responsible for smooth skinned deformation, segment is NULL
-    SKINNED = "5"
+    SKINNED = 5
     # Functions like a StandardLimb, segment is DisplayList
-    SKIN_LIMB_TYPE_NORMAL = "SKIN_LIMB_TYPE_NORMAL"
+    SKIN_LIMB_TYPE_NORMAL = 11
 
 
 @dataclass(frozen=True)
@@ -836,11 +839,12 @@ class OOTVertexGroupInfo(VertexGroupInfo):
 
 
 class OOTF3DContext(F3DContext):
-    def __init__(self, f3d, limbList, basePath):
+    def __init__(self, f3d, limbList, basePath, context="undefined"):
         self.limbList = limbList
         self.dlList = []  # in the order they are rendered
         self.isBillboard = False
         self.flipbooks = {}  # {(segment, draw layer) : TextureFlipbook}
+        self.context = context  # ["skeleton", "scene", "dl"]
 
         # the new assets system extracts CI textures as PNGs with the TLUT already applied
         # so we need to avoid reading TLUTs as the files don't exist outside the build folder
@@ -912,11 +916,24 @@ class OOTF3DContext(F3DContext):
                 return None
             return name
         else:
-            segment = pointer >> 24
-            if segment >= 0x08 and segment <= 0x0D:
-                setattr(self.materialContext.ootMaterial.opaque, "segment" + format(segment, "1X"), True)
-                setattr(self.materialContext.ootMaterial.transparent, "segment" + format(segment, "1X"), True)
-                self.materialChanged = True
+            ignore_segments = False
+
+            match self.context:
+                case "skeleton":
+                    ignore_segments = bpy.context.scene.fast64.oot.skeletonImportSettings.ignore_segments
+                case "scene":
+                    ignore_segments = bpy.context.scene.ootSceneImportSettings.ignore_segments
+                case "dl":
+                    ignore_segments = bpy.context.scene.fast64.oot.DLImportSettings.ignore_segments
+                case _:
+                    pass
+
+            if not ignore_segments:
+                segment = pointer >> 24
+                if segment >= 0x08 and segment <= 0x0D:
+                    setattr(self.materialContext.ootMaterial.opaque, "segment" + format(segment, "1X"), True)
+                    setattr(self.materialContext.ootMaterial.transparent, "segment" + format(segment, "1X"), True)
+                    self.materialChanged = True
             return None
         return name
 
@@ -960,7 +977,7 @@ class OOTF3DContext(F3DContext):
             if isinstance(bufferVert.groupIndex, int):
                 groupIndex = bufferVert.groupIndex
             else:
-                groupIndex = list(self.matrixData).index(bufferVert.groupIndex)
+                groupIndex = self.limbList.index(bufferVert.groupIndex)
             vert.addTransform(groupIndex, vert.position, 1.0)
 
         position = self.transformPosition(vert)

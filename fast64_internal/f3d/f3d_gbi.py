@@ -93,6 +93,7 @@ oot_default_draw_layers = {
 default_draw_layers = {
     "SM64": sm64_default_draw_layers,
     "OOT": oot_default_draw_layers,
+    "MM": oot_default_draw_layers,
 }
 
 CCMUXDict = {
@@ -1757,9 +1758,9 @@ class F3D:
         return int(((1 << self.G_TX_DXT_FRAC) + self.TXL2WORDS_4b(width) - 1) / self.TXL2WORDS_4b(width))
 
     def NUML(self, n):
-        if self.F3DEX_GBI_3:
-            return n * 0x10
         nVal = self.numLights[n]
+        if self.F3DEX_GBI_3:
+            return nVal * 0x10
         return ((nVal) * 24) if self.F3DEX_GBI_2 else (((nVal) + 1) * 32 + 0x80000000)
 
     def getLightMWO_a(self, n: str):
@@ -2335,7 +2336,7 @@ class FPaletteKey:
 
 
 class FMesh:
-    def __init__(self, name, DLFormat):
+    def __init__(self, name, DLFormat, drawLayer=None):
         self.name = name
         # GfxList
         self.draw = GfxList(name, GfxListTag.Draw, DLFormat)
@@ -2345,6 +2346,7 @@ class FMesh:
         self.cullVertexList = None
         self.draw_overrides: list[GfxList] = []
         self.DLFormat = DLFormat
+        self.drawLayer = drawLayer
 
         # Used to avoid consecutive calls to the same material if unnecessary
         self.currentFMaterial = None
@@ -2405,8 +2407,7 @@ class FMesh:
         for triGroup in self.triangleGroups:
             staticData.append(triGroup.to_c(f3d, gfxFormatter))
 
-        draw_layer = "Opaque" if "Opaque" in self.name else "Transparent" if "Transparent" in self.name else "Overlay"
-        dynamicData = gfxFormatter.drawToC(f3d, self.draw, layer=draw_layer)
+        dynamicData = gfxFormatter.drawToC(f3d, self.draw, layer=self.drawLayer)
 
         for cmd_list in self.draw_overrides:
             dynamicData.append(cmd_list.to_c(f3d))
@@ -2449,6 +2450,8 @@ class FModel:
         self.no_light_direction = False
         self.global_data: FGlobalData = FGlobalData()
         self.texturesSavedLastExport: int = 0  # hacky
+
+        self.reference_to_extern: list[str] = []
 
     def processTexRefNonCITextures(self, fMaterial: FMaterial, material: bpy.types.Material, index: int):
         """
@@ -2541,7 +2544,7 @@ class FModel:
                 if final_name in self.meshes:
                     final_name = f"{base_name}_{i:03}"
         checkUniqueBoneNames(self, final_name, name)
-        self.meshes[final_name] = mesh = meshOverride(final_name, self.DLFormat)
+        self.meshes[final_name] = mesh = meshOverride(final_name, self.DLFormat, drawLayer=drawLayer)
         self.onAddMesh(mesh, contextObj)
         return mesh
 
@@ -2848,6 +2851,16 @@ class FModel:
 
     def freePalettes(self):
         pass
+
+    def add_refs_externs(self, data: CData):
+        for ref in self.reference_to_extern:
+            extern = f"extern u64 {ref}[];\n"
+
+            if extern not in data.source:
+                data.source += extern
+
+        if len(self.reference_to_extern) > 0:
+            data.source += "\n"
 
 
 class FTexRect(FModel):
@@ -3445,7 +3458,12 @@ class GbiMacro:
             else:
                 return field.name
         if hasattr(field, "__iter__") and type(field) is not str:
-            return " | ".join(map(str, field)) if len(field) else "0"
+            if not len(field):
+                return "0"
+            values = [str(value) for value in field]
+            if isinstance(field, (set, frozenset)):
+                values.sort()  # sort for reproducible exports
+            return " | ".join(values)
         if self._hex > 0 and isinstance(field, int):
             temp = field if field >= 0 else (1 << (self._hex * 4)) + field
             return f"{temp:#0{self._hex + 2}x}"  # + 2 for the 0x part
@@ -3629,7 +3647,7 @@ def _gsSP1Triangle_w1(v0, v1, v2):
 
 
 def _gsSP1Triangle_w1f(v0, v1, v2, flag, f3d):
-    if f3d.F3DLP_GBI or f3d.F3DEX_GBI:
+    if not f3d.F3D_OLD_GBI:
         if flag == 0:
             return _gsSP1Triangle_w1(v0, v1, v2)
         elif flag == 1:
@@ -3740,7 +3758,7 @@ class SP2Triangles(GbiMacro):
     flag1: int
 
     def to_binary(self, f3d, segments):
-        if f3d.F3DLP_GBI or f3d.F3DEX_GBI:
+        if not f3d.F3D_OLD_GBI:
             words = (
                 _SHIFTL(f3d.G_TRI2, 24, 8) | _gsSP1Triangle_w1f(self.v00, self.v01, self.v02, self.flag0, f3d)
             ), _gsSP1Triangle_w1f(self.v10, self.v11, self.v12, self.flag1, f3d)
@@ -3760,7 +3778,7 @@ class SPCullDisplayList(GbiMacro):
     vend: int
 
     def to_binary(self, f3d, segments):
-        if f3d.F3DLP_GBI or f3d.F3DEX_GBI:
+        if not f3d.F3D_OLD_GBI:
             words = _SHIFTL(f3d.G_CULLDL, 24, 8) | _SHIFTL((self.vstart) * 2, 0, 16), _SHIFTL((self.vend) * 2, 0, 16)
         else:
             words = _SHIFTL(f3d.G_CULLDL, 24, 8) | ((0x0F & (self.vstart)) * 40), ((0x0F & ((self.vend) + 1)) * 40)
@@ -3798,6 +3816,10 @@ class SPClipRatio(GbiMacro):
             + gsMoveWd(f3d.G_MW_CLIP, f3d.G_MWO_CLIP_RPX, shortRatioPos, f3d)
             + gsMoveWd(f3d.G_MW_CLIP, f3d.G_MWO_CLIP_RPY, shortRatioPos, f3d)
         )
+
+    def to_c(self, static=True):
+        header = "gsSPClipRatio(" if static else "gSPClipRatio(glistp++, "
+        return f"{header}FRUSTRATIO_{self.ratio})"
 
     def size(self, f3d):
         return GFX_SIZE * 4
