@@ -265,9 +265,15 @@ def getSceneDirFromLevelName(name: str, include_extracted: bool = False):
     if game_data.z64.is_oot():
         for sceneDir, dirLevels in ootSceneDirs.items():
             if name in dirLevels:
-                return f"{extracted}/" + sceneDir + name
+                s = sceneDir + name
+                if extracted is not None:
+                    s = f"{extracted}/{s}"
+                return s
     else:
-        return f"{extracted}/assets/scenes/{name}"
+        s = f"assets/scenes/{name}"
+        if extracted is not None:
+            s = f"{extracted}/{s}"
+        return s
 
     return None
 
