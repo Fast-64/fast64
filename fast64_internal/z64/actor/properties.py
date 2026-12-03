@@ -324,6 +324,8 @@ class OOTActorProperty(PropertyGroup):
     halfday_bits: CollectionProperty(type=Z64_HalfdayItem)
     use_global_actor_cs: BoolProperty(name="Use Global Actor Cutscene", default=False)
     actor_cs_index: IntProperty(min=0, max=127, default=127)
+
+    # MM features
     actor_flags: StringProperty(default="0x0000")
 
     @staticmethod
