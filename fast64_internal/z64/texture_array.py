@@ -173,10 +173,10 @@ def getTextureArrays(actorData: str, flipbookArrayIndex2D: int) -> dict[str, Tex
                 textureList.pop()
             flipbookList[arrayName] = TextureFlipbook(arrayName, "Array", textureList)
     else:
-        array_type = "void" if game_data.z64.is_oot() else "TexturePtr"
+        array_type = r"void\s*\*" if game_data.z64.is_oot() else r"TexturePtr"
 
         for texArrayMatch in re.finditer(
-            array_type + r"\s*\*\s*([0-9a-zA-Z\_]*)\s*\[\s*\]\s*=\s*\{(((?!\}).)*)\}",
+            array_type + r"\s*([0-9a-zA-Z\_]*)\s*\[\s*\]\s*=\s*\{(((?!\}).)*)\}",
             actorData,
             flags=re.DOTALL | re.MULTILINE,
         ):
