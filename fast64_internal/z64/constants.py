@@ -65,13 +65,6 @@ ootEnumAudioSessionPreset = [
     ("0x00", "0x00", "0x00"),
 ]
 
-ootEnumGlobalObject = [
-    ("Custom", "Custom", "Custom"),
-    ("OBJECT_INVALID", "None", "None"),
-    ("OBJECT_GAMEPLAY_FIELD_KEEP", "Overworld", "gameplay_field_keep"),
-    ("OBJECT_GAMEPLAY_DANGEON_KEEP", "Dungeon", "gameplay_dangeon_keep"),
-]
-
 ootEnumNaviHints = [
     ("Custom", "Custom", "Custom"),
     ("NAVI_QUEST_HINTS_NONE", "None", "None"),
