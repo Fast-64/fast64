@@ -145,9 +145,7 @@ def parseLightList(
                     )
                 else:
                     assert new_tod_light is not None
-                    set_light_props(
-                        getattr(new_tod_light, tod_type.lower()), headerIndex, i, lightEntry, desc
-                    )
+                    set_light_props(getattr(new_tod_light, tod_type.lower()), headerIndex, i, lightEntry, desc)
         else:
             settings_name = "Indoor" if sceneHeader.skyboxLighting != "Custom" else "Custom"
             desc = f"{settings_name} {i}"
