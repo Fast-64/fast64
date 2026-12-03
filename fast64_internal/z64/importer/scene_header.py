@@ -72,7 +72,6 @@ def parseLight(
 
 
 def set_light_props(
-    parent_obj: bpy.types.Object,
     light_props: OOTLightProperty,
     header_index: int,
     index: int,
@@ -116,16 +115,6 @@ def parseLightList(
     sceneHeader.tod_lights.clear()
     sceneHeader.lightList.clear()
 
-    lights_empty = None
-    if len(lightList) > 0:
-        lights_empty = get_new_empty_object(
-            f"{sceneObj.name} Lights (header {headerIndex})", do_select=False, parent=sceneObj
-        )
-        lights_empty.ootEmptyType = "None"
-
-    parent_obj = lights_empty if lights_empty is not None else sceneObj
-
-    custom_value = None
     if sceneHeader.skyboxLighting == "Custom":
         # try to convert the custom value to an int
         try:
@@ -142,17 +131,12 @@ def parseLightList(
             new_tod_light = sceneHeader.tod_lights.add() if i > 0 else None
 
             settings_name = "Default Settings" if i == 0 else f"Light Settings {i}"
-            sub_lights_empty = get_new_empty_object(
-                f"(Header {headerIndex}) {settings_name}", do_select=False, parent=parent_obj
-            )
-            sub_lights_empty.ootEmptyType = "None"
 
             for tod_type in ["Dawn", "Day", "Dusk", "Night"]:
                 desc = f"{settings_name} ({tod_type})"
 
                 if i == 0:
                     set_light_props(
-                        sub_lights_empty,
                         getattr(sceneHeader.timeOfDayLights, tod_type.lower()),
                         headerIndex,
                         i,
@@ -162,14 +146,14 @@ def parseLightList(
                 else:
                     assert new_tod_light is not None
                     set_light_props(
-                        sub_lights_empty, getattr(new_tod_light, tod_type.lower()), headerIndex, i, lightEntry, desc
+                        getattr(new_tod_light, tod_type.lower()), headerIndex, i, lightEntry, desc
                     )
         else:
             settings_name = "Indoor" if sceneHeader.skyboxLighting != "Custom" else "Custom"
             desc = f"{settings_name} {i}"
 
             # indoor and custom modes shares the same properties
-            set_light_props(parent_obj, sceneHeader.lightList.add(), headerIndex, i, lightEntry, desc)
+            set_light_props(sceneHeader.lightList.add(), headerIndex, i, lightEntry, desc)
 
 
 def parseExitList(sceneHeader: OOTSceneHeaderProperty, sceneData: str, exitListName: str):
