@@ -742,7 +742,9 @@ class OOTRemoveSceneSettingsProperty(PropertyGroup):
     mm_option: EnumProperty(items=mm_enum_scene_id, default="SCENE_20SICHITAI2")
 
     def draw_props(self, layout: UILayout):
-        if game_data.z64.is_oot() and self.option == "Custom" or self.mm_option == "Custom":
+        if (game_data.z64.is_oot() and self.option == "Custom") or (
+            game_data.z64.is_mm() and self.mm_option == "Custom"
+        ):
             prop_split(layout, self, "subFolder", "Subfolder")
             prop_split(layout, self, "name", "Name")
 
@@ -770,7 +772,9 @@ class OOTExportSceneSettingsProperty(PropertyGroup):
             prop_split(layout, self, "name", "Name")
             customExportWarning(layout)
         else:
-            if game_data.z64.is_oot() and self.option == "Custom" or self.mm_option == "Custom":
+            if (game_data.z64.is_oot() and self.option == "Custom") or (
+                game_data.z64.is_mm() and self.mm_option == "Custom"
+            ):
                 prop_split(layout, self, "subFolder", "Subfolder")
                 prop_split(layout, self, "name", "Name")
 
@@ -839,7 +843,9 @@ class OOTImportSceneSettingsProperty(PropertyGroup):
             prop_split(col, self, "destPath", "Directory")
             prop_split(col, self, "name", "Name")
         else:
-            if game_data.z64.is_oot() and self.option == "Custom" or self.mm_option == "Custom":
+            if (game_data.z64.is_oot() and self.option == "Custom") or (
+                game_data.z64.is_mm() and self.mm_option == "Custom"
+            ):
                 prop_split(col, self, "subFolder", "Subfolder")
                 prop_split(col, self, "name", "Name")
 

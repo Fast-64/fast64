@@ -62,16 +62,10 @@ class SceneTableEntry:
                 return SceneTableEntry(*params)
             else:
                 split = parsed.split(", ")
-                params = []
-                for i, elem in enumerate(split):
-                    if i == 5:
-                        break
-                    else:
-                        params.append(elem)
-                params.append(", ".join(split[i:]))
+                params = split[:5]
+                params.append(", ".join(split[5:]))
                 assert len(params) == 6
                 return SceneTableEntry(params[0], params[2], params[1], params[3], params[4], params[5])
-
         else:
             raise PluginError("ERROR: This line is not a scene table entry! " + repr(original_line))
 
