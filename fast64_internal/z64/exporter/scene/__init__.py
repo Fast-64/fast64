@@ -366,7 +366,7 @@ class Scene:
         sceneTexturesData = self.getSceneTexturesC(textureExportSettings)
 
         if game_data.z64.is_mm():
-            # temp solution until mm headers are split (or figure out which ones are required)
+            # TODO: temp solution until mm headers are split (or figure out which ones are required)
             includes = [
                 '#include "ultra64.h"',
                 '#include "macros.h"',

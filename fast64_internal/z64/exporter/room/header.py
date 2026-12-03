@@ -276,12 +276,8 @@ class RoomActors:
 
                 actor.pos = pos
 
-                # force custom params for MM (temp solution until the xml is documented properly)
-                if (
-                    game_data.z64.is_oot()
-                    and bpy.context.scene.fast64.oot.can_use_new_actor_panel()
-                    and actorProp.actor_id != "Custom"
-                ):
+                # note: forces custom params for MM (temp solution until the xml is documented properly)
+                if bpy.context.scene.fast64.oot.can_use_new_actor_panel() and actorProp.actor_id != "Custom":
                     actor.params = actorProp.params
                 else:
                     actor.params = actorProp.params_custom
