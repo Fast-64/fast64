@@ -92,10 +92,8 @@ def set_light_props(
     lightObj1 = parseLight(light_props, 1, diffuse1_dir, diffuse1_col, desc)
 
     if lightObj0 is not None:
-        parentObject(parent_obj, lightObj0)
         lightObj0.location = [4 + header_index * 2, 0, -index * 2]
     if lightObj1 is not None:
-        parentObject(parent_obj, lightObj1)
         lightObj1.location = [4 + header_index * 2, 2, -index * 2]
 
     light_props.fogColor = fog_col + (1,)
