@@ -5,6 +5,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional, TYPE_CHECKING
+from ....game_data import game_data
 from ....utility import PluginError, writeFile, indent
 from ...utility import ExportInfo, getSceneDirFromLevelName
 from ..file import SceneFile
@@ -16,14 +17,17 @@ if TYPE_CHECKING:
 def get_spec_path(export_path: str):
     """Returns the path to the scene spec include"""
 
-    version: str = bpy.context.scene.fast64.oot.oot_version
+    if game_data.z64.is_oot():
+        version: str = bpy.context.scene.fast64.oot.oot_version
 
-    if version == "legacy":
-        return Path(export_path)
-    elif version.startswith("gc-") or version.startswith("ique-"):
-        return Path(f"{export_path}/scenes_gc_ique.inc")
+        if version == "legacy":
+            return Path(export_path)
+        elif version.startswith("gc-") or version.startswith("ique-"):
+            return Path(f"{export_path}/scenes_gc_ique.inc")
+        else:
+            return Path(f"{export_path}/scenes_n64.inc")
     else:
-        return Path(f"{export_path}/scenes_n64.inc")
+        return Path(export_path) / "spec"
 
 
 @dataclass
