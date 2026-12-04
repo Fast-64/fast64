@@ -152,15 +152,28 @@ class Z64_HalfdayItem(PropertyGroup):
         drawCollectionOps(row.row(align=True), index, "Actor Halfday", None, owner.name, compact=True)
 
 
-# TODO: remove
-def update_cutscene_index(self, context: Context):
-    if self.headerIndex < game_data.z64.cs_index_start:
-        self.headerIndex = game_data.z64.cs_index_start
-
-
 class OOTActorHeaderItemProperty(PropertyGroup):
-    headerIndex: IntProperty(name="Scene Setup", min=4, default=4)
+    headerIndex: IntProperty(
+        name="Scene Setup",
+        get=lambda self: self.get_cs_index(),
+        set=lambda self, value: self.set_cs_index(value),
+        default=1,
+    )
     expandTab: BoolProperty(name="Expand Tab")
+
+    internal_cs_index: IntProperty()
+
+    def get_cs_index(self):
+        if self.internal_cs_index < game_data.z64.cs_index_start:
+            return game_data.z64.cs_index_start
+
+        return self.internal_cs_index
+
+    def set_cs_index(self, value: int):
+        if value < game_data.z64.cs_index_start:
+            value = game_data.z64.cs_index_start
+
+        self.internal_cs_index = value
 
     def draw_props(
         self,
@@ -654,7 +667,7 @@ class OOTActorProperty(PropertyGroup):
                 actorIDBox.prop(self, "use_global_actor_cs")
                 prop_split(actorIDBox, self, "actor_cs_index", "Actor CS Index")
 
-                if self.actor_cs_index > 119 and self.actor_cs_index < 127:
+                if not self.use_global_actor_cs and self.actor_cs_index >= 120 and self.actor_cs_index <= 126:
                     actorIDBox.label(text="The index can't be between 120 and 126!", icon="ERROR")
 
                 if self.use_global_actor_cs:
