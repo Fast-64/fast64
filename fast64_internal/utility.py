@@ -209,7 +209,7 @@ def setActiveObject(obj: bpy.types.Object):
     bpy.context.view_layer.objects.active = obj
 
 
-def parentObject(parent, child, keep=0):
+def parentObject(parent, child, keep=1):
     if not keep:
         child.parent = parent
         child.matrix_local = child.matrix_parent_inverse
