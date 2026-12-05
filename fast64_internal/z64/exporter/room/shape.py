@@ -643,22 +643,27 @@ def ootProcessMesh(
         )
 
     elif obj.type == "MESH" and not obj.ignore_render:
-        triConverterInfo = TriangleConverterInfo(obj, None, roomShape.model.f3d, relativeTransform, getInfoDict(obj))
-        fMeshes = saveStaticModel(
-            triConverterInfo,
-            roomShape.model,
-            obj,
-            relativeTransform,
-            roomShape.model.name,
-            convertTextureData,
-            False,
-            "oot",
-        )
-        if fMeshes is not None:
-            for drawLayer, fMesh in fMeshes.items():
-                dlEntry.add_dl_call(fMesh.draw, drawLayer)
+        mesh: bpy.types.Mesh = obj.data
 
-        boundingBox.addMeshObj(obj, relativeTransform)
+        if len(mesh.materials) > 0:
+            triConverterInfo = TriangleConverterInfo(obj, None, roomShape.model.f3d, relativeTransform, getInfoDict(obj))
+            fMeshes = saveStaticModel(
+                triConverterInfo,
+                roomShape.model,
+                obj,
+                relativeTransform,
+                roomShape.model.name,
+                convertTextureData,
+                False,
+                "oot",
+            )
+            if fMeshes is not None:
+                for drawLayer, fMesh in fMeshes.items():
+                    dlEntry.add_dl_call(fMesh.draw, drawLayer)
+
+            boundingBox.addMeshObj(obj, relativeTransform)
+        else:
+            print(f"WARNING: ignoring mesh {obj.name} because it got no materials.")
 
     alphabeticalChildren = sorted(obj.children, key=lambda childObj: childObj.original_name.lower())
     for childObj in alphabeticalChildren:
