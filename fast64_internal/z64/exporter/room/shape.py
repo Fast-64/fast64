@@ -646,7 +646,9 @@ def ootProcessMesh(
         mesh: bpy.types.Mesh = obj.data
 
         if len(mesh.materials) > 0:
-            triConverterInfo = TriangleConverterInfo(obj, None, roomShape.model.f3d, relativeTransform, getInfoDict(obj))
+            triConverterInfo = TriangleConverterInfo(
+                obj, None, roomShape.model.f3d, relativeTransform, getInfoDict(obj)
+            )
             fMeshes = saveStaticModel(
                 triConverterInfo,
                 roomShape.model,
