@@ -90,6 +90,10 @@ class SceneActorCutscene:
             assert obj.ootEmptyType == empty_type
             actor_prop: OOTActorProperty = obj.ootActorProperty
 
+            # ignore objects from the non-duplicated scene object
+            if not is_actor and obj.parent is not None and obj.parent != scene_obj:
+                continue
+
             if is_actor:
                 header_settings = actor_prop.headerSettings
             else:
@@ -116,7 +120,9 @@ class SceneActorCutscene:
                             entries.append(new_entry)
                             processed.append(new_entry.cs_cam_id)
                         else:
-                            raise PluginError(f"ERROR: reapeated actor cutscene camera id {repr(new_entry.cs_cam_id)}")
+                            raise PluginError(f"ERROR: repeated actor cutscene camera id {repr(new_entry.cs_cam_id)}")
+                    else:
+                        entries.append(new_entry)
 
             start += i
 
@@ -134,7 +140,7 @@ class SceneActorCutscene:
                 if entry.cam_info.camIndex not in known_camera_indices:
                     known_camera_indices.append(entry.cam_info.camIndex)
                 else:
-                    raise PluginError(f"ERROR: reapeated actor cutscene camera index! ({entry.cam_info.camIndex})")
+                    raise PluginError(f"ERROR: repeated actor cutscene camera index! ({entry.cam_info.camIndex})")
 
         return SceneActorCutscene(name, f"{name}CameraInfo", f"{name}CameraData", header_index, entries)
 
