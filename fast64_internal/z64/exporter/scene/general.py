@@ -282,7 +282,7 @@ class SceneInfos:
             drawConfig,
             props.appendNullEntrance,
             sceneObj.fast64.oot.scene.write_dummy_room_list,
-            Utility.getPropValue(props, "title_card_name"),
+            Utility.getPropValue(props, "title_card_name" if is_oot_features() else "mm_title_card_id"),
             Utility.getPropValue(props, "skyboxID"),
             Utility.getPropValue(props, "skyboxCloudiness"),
             skybox_texture_id,
