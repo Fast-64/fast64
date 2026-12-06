@@ -85,15 +85,16 @@ class SceneTableEntry:
 
     @staticmethod
     def from_scene(scene_name: str, draw_config: str, title_card_name: str):
-        title_card_none = "none" if is_oot_features() else "0"
+        # TODO: implement restrictions and persistent cycle flags
 
+        title_card_none = "none" if is_oot_features() else "0"
         return SceneTableEntry(
             scene_name if scene_name.endswith("_scene") else f"{scene_name}_scene",
             title_card_name if title_card_name.strip() else title_card_none,
             get_scene_enum_from_name(scene_name),
             draw_config,
-            "0",
-            "0",
+            "0" if is_oot_features() else "RESTRICTIONS_NONE",
+            "0" if is_oot_features() else "PERSISTENT_CYCLE_FLAGS_NONE",
             False,
         )
 
