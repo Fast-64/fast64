@@ -35,6 +35,12 @@ def get_scene_enum_from_name(scene_name: str):
         return mm_scene_name_to_id.get(scene_name, f"SCENE_{scene_name.upper()}")
 
 
+def get_parsed_line(line: str, macro_start: str):
+    # remove the index and the macro's name with the parenthesis
+    index = line.index(macro_start) + len(macro_start)
+    return line[index:].removesuffix(")")
+
+
 @dataclass
 class SceneTableEntry:
     """Defines an entry of ``scene_table.h``"""
@@ -46,42 +52,58 @@ class SceneTableEntry:
     draw_config: str  # scene draw config index
     unk1: str
     unk2: str
+    is_unset: bool
+
+    @staticmethod
+    def from_unset(original_line: str):
+        macro_start = "DEFINE_SCENE_UNSET("
+
+        if macro_start in original_line:
+            return SceneTableEntry(None, None, get_parsed_line(original_line, macro_start), None, None, None, True)
+        else:
+            raise PluginError("ERROR: This line is not a scene table entry! " + repr(original_line))
 
     @staticmethod
     def from_line(original_line: str):
         macro_start = "DEFINE_SCENE("
 
         if macro_start in original_line:
-            # remove the index and the macro's name with the parenthesis
-            index = original_line.index(macro_start) + len(macro_start)
-            parsed = original_line[index:].removesuffix(")")
+            parsed = get_parsed_line(original_line, macro_start)
 
             if is_oot_features():
                 params = parsed.split(", ")
                 assert len(params) == 6
-                return SceneTableEntry(*params)
+                return SceneTableEntry(*params, False)
             else:
                 split = parsed.split(", ")
                 params = split[:5]
                 params.append(", ".join(split[5:]))
                 assert len(params) == 6
-                return SceneTableEntry(params[0], params[2], params[1], params[3], params[4], params[5])
+                return SceneTableEntry(params[0], params[2], params[1], params[3], params[4], params[5], False)
         else:
             raise PluginError("ERROR: This line is not a scene table entry! " + repr(original_line))
 
     @staticmethod
     def from_scene(scene_name: str, draw_config: str, title_card_name: str):
+        # TODO: implement restrictions and persistent cycle flags
+
+        title_card_none = "none" if is_oot_features() else "0"
         return SceneTableEntry(
             scene_name if scene_name.endswith("_scene") else f"{scene_name}_scene",
-            title_card_name if title_card_name.strip() else "none",
+            title_card_name if title_card_name.strip() else title_card_none,
             get_scene_enum_from_name(scene_name),
             draw_config,
-            "0",
-            "0",
+            "0" if is_oot_features() else "RESTRICTIONS_NONE",
+            "0" if is_oot_features() else "PERSISTENT_CYCLE_FLAGS_NONE",
+            False,
         )
 
     def to_c(self, index: int):
         """Returns the entry as C code"""
+
+        if self.is_unset:
+            return f"/* 0x{index:02X} */ DEFINE_SCENE_UNSET({self.enum_value})"
+
         if is_oot_features():
             return (
                 f"/* 0x{index:02X} */ "
@@ -153,6 +175,12 @@ class SceneTable:
         sections: list[SceneTableSection] = []
         current_section: Optional[SceneTableSection] = None
 
+        def get_cur_section(cur_section) -> SceneTableSection:
+            if not cur_section:
+                return SceneTableSection(None)
+
+            return cur_section
+
         for line in lines:
             if line.startswith("#if"):
                 if current_section:  # handles non-directive section preceding directive section
@@ -166,9 +194,11 @@ class SceneTable:
                     sections.append(current_section)
                 current_section = SceneTableSection(line)
             elif "DEFINE_SCENE_UNSET" not in line:
-                if not current_section:
-                    current_section = SceneTableSection(None)
+                current_section = get_cur_section(current_section)
                 current_section.entries.append(SceneTableEntry.from_line(line))
+            else:
+                current_section = get_cur_section(current_section)
+                current_section.entries.append(SceneTableEntry.from_unset(line))
 
         if current_section:
             sections.append(current_section)  # add last section if non-directive
