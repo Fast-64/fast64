@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Optional, TYPE_CHECKING
 from ....game_data import game_data
 from ....utility import PluginError, writeFile, indent
-from ...utility import ExportInfo, getSceneDirFromLevelName
+from ...utility import ExportInfo, getSceneDirFromLevelName, is_oot_features
 from ..file import SceneFile
 
 if TYPE_CHECKING:
@@ -232,7 +232,7 @@ class SpecUtility:
     @staticmethod
     def remove_segments_from_spec(spec_file: SpecFile, scene_name: str):
         # get the scene and current segment name and remove the scene
-        scene_segment_name = f"{scene_name}_scene"
+        scene_segment_name = f"{scene_name}_scene" if is_oot_features() else scene_name
         spec_file.remove(scene_segment_name)
 
         # mark the other scene elements to remove (like rooms)
