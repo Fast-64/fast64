@@ -221,7 +221,7 @@ class SceneEntranceActors:
         for obj in actorObjList:
             entranceProp = obj.ootEntranceProperty
             actorProp: OOTActorProperty = entranceProp.actor
-            actor_id: str = actorProp.actor_id
+            actor_id: str = "ACTOR_PLAYER" if not entranceProp.customActor else actorProp.actor_id_custom
             if Utility.isCurrentHeaderValid(actorProp.headerSettings, headerIndex) and actor_id != "None":
                 pos, rot, _, _ = Utility.getConvertedTransform(transform, sceneObj, obj, True)
                 entranceActor = EntranceActor()
@@ -232,7 +232,7 @@ class SceneEntranceActors:
                     else "Custom Actor"
                 )
 
-                entranceActor.id = "ACTOR_PLAYER" if not entranceProp.customActor else actorProp.actor_id_custom
+                entranceActor.id = actor_id
                 entranceActor.pos = pos
 
                 if is_oot_features():

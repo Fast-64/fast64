@@ -220,17 +220,23 @@ class OOT_ObjectProperties(bpy.types.PropertyGroup):
             )
 
         for obj in bpy.data.objects:
-            if obj.type == "EMPTY" and game_data.z64.is_oot():
-                if obj.ootEmptyType == "Room":
-                    OOTObjectProperty.upgrade_object(obj)
-                if obj.ootEmptyType in {"Actor", "Entrance", "Transition Actor"}:
-                    OOTActorProperty.upgrade_object(obj)
-                if obj.ootEmptyType == "Cutscene":
-                    OOTCutsceneProperty.upgrade_object(obj)
-                if any(obj.name.startswith(elem) for elem in ["ActionList.", "Point.", "Preview."]):
-                    obj.ootEmptyType = "CS Dummy Cue"
-                else:
-                    print("WARNING: An Actor Cue has been detected outside an Actor Cue List: " + obj.name)
+            if obj.type == "EMPTY":
+                if game_data.z64.is_oot():
+                    if obj.ootEmptyType == "Room":
+                        OOTObjectProperty.upgrade_object(obj)
+                    if obj.ootEmptyType in {"Actor", "Entrance", "Transition Actor"}:
+                        OOTActorProperty.upgrade_object(obj)
+                    if obj.ootEmptyType == "Cutscene":
+                        OOTCutsceneProperty.upgrade_object(obj)
+                    if any(obj.name.startswith(elem) for elem in ["ActionList.", "Point.", "Preview."]):
+                        obj.ootEmptyType = "CS Dummy Cue"
+                    else:
+                        print("WARNING: An Actor Cue has been detected outside an Actor Cue List: " + obj.name)
+
+                if not is_oot_features() and obj.ootEmptyType == "Actor Cutscene":
+                    if bpy.context.scene.fast64.oot.global_actor_cs_count != len(obj.z64_actor_cs_property.entries):
+                        print("INFO: updating global actor cs count")
+                        bpy.context.scene.fast64.oot.global_actor_cs_count = len(obj.z64_actor_cs_property.entries)
             elif obj.type == "ARMATURE" and game_data.z64.is_oot():
                 parentObj = obj.parent
                 if parentObj is not None and (
