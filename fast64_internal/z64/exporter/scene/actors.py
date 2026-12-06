@@ -242,7 +242,7 @@ class SceneEntranceActors:
 
                     # MM seems to use degrees directly
                     rot = [f"SPAWN_ROT_FLAGS({round(r * (180 / 0x8000))}, 0x00)" for r in rot]
-                    rot[1] = rot[1].replace("0x00", "CS_ID_NONE" if use_macros else "0x7F")
+                    rot[1] = rot[1].replace("0x00", "0x7F")
                     entranceActor.rot = ", ".join(rot)
 
                 # force custom params for MM (temp solution until the xml is documented properly)
