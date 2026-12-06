@@ -620,6 +620,9 @@ def parseSceneCommands(
 
     command_list = list(command_map.keys())
 
+    entrance_list_cmd = "SCENE_CMD_SPAWN_LIST" if sharedSceneData.not_zapd_assets else "SCENE_CMD_ENTRANCE_LIST"
+    spawn_list_cmd = "SCENE_CMD_PLAYER_ENTRY_LIST" if sharedSceneData.not_zapd_assets else "SCENE_CMD_SPAWN_LIST"
+
     for command, args in command_map.items():
         if command == "SCENE_CMD_SOUND_SETTINGS":
             setCustomProperty(sceneHeader, "audioSessionPreset", args[0], ootEnumAudioSessionPreset)
@@ -649,7 +652,7 @@ def parseSceneCommands(
             # Delay until after rooms are processed
             delayed_commands[command] = args
             command_list.remove(command)
-        elif command in {"SCENE_CMD_ENTRANCE_LIST", "SCENE_CMD_SPAWN_LIST"}:
+        elif command == entrance_list_cmd:
             if sharedSceneData.includeActors:
                 # Delay until after rooms are processed
                 delayed_commands["SCENE_CMD_SPAWN_LIST"] = args
@@ -664,7 +667,7 @@ def parseSceneCommands(
                 pathListName = stripName(args[0])
                 parsePathList(sceneObj, sceneData, pathListName, headerIndex, sharedSceneData)
             command_list.remove(command)
-        elif command in {"SCENE_CMD_SPAWN_LIST", "SCENE_CMD_PLAYER_ENTRY_LIST"}:
+        elif command == spawn_list_cmd:
             if sharedSceneData.includeActors:
                 # This must be handled after entrance list, so that entrance list and room list can be referenced
                 delayed_commands["SCENE_CMD_PLAYER_ENTRY_LIST"] = args
