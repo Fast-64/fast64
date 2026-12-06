@@ -404,11 +404,13 @@ class OOTSceneHeaderProperty(PropertyGroup):
     cameraMode: EnumProperty(name="Camera Mode", items=ootEnumCameraMode, default="0x00")
     cameraModeCustom: StringProperty(name="Camera Mode Custom", default="0x00")
 
+    # OoT
     title_card_name: StringProperty(
         name="Title Card Segment", default="none", description="Segment name of the title card to use"
     )
 
-    mm_title_card_id: StringProperty(name="Title Card ID", default="0", description="Text ID of the title card to use")
+    # MM
+    title_card_id: StringProperty(name="Title Card ID", default="0", description="Text ID of the title card to use")
 
     ## SCENE_CMD_SET_REGION_VISITED (MM exclusive)
     set_region_visited: BoolProperty(
@@ -517,7 +519,7 @@ class OOTSceneHeaderProperty(PropertyGroup):
             if headerIndex is None or headerIndex == 0:
                 self.sceneTableEntry.draw_props(general)
 
-                prop_split(general, self, "title_card_name" if is_oot_features() else "mm_title_card_id", "Title Card")
+                prop_split(general, self, "title_card_name" if is_oot_features() else "title_card_id", "Title Card")
 
                 if bpy.context.scene.ootSceneExportSettings.customExport:
                     general.label(text="Custom Export Path enabled, title card will be ignored.", icon="INFO")
