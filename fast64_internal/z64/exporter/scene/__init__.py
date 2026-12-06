@@ -254,6 +254,10 @@ class Scene:
         # .h
         cmdListData.header = f"extern {listName}[]" + ";\n"
 
+        actor_cs_cmd = indent + "SCENE_CMD_ACTOR_CUTSCENE_LIST(0, NULL),\n" if not is_oot_features() else ""
+        if curHeader.actor_cs is not None and curHeader.actor_cs.is_used():
+            actor_cs_cmd = curHeader.actor_cs.get_cmds()
+
         # .c
         cmdListData.source = (
             (f"{listName}[]" + " = {\n")
@@ -270,7 +274,7 @@ class Scene:
             + (curHeader.cutscene.getCmd() if len(curHeader.cutscene.entries) > 0 else "")
             + (curHeader.anim_mat.get_cmd() if curHeader.anim_mat is not None else "")
             + (curHeader.map_data.get_cmds() if curHeader.map_data is not None and curHeader.map_data.is_used() else "")
-            + (curHeader.actor_cs.get_cmds() if curHeader.actor_cs is not None and curHeader.actor_cs.is_used() else "")
+            + actor_cs_cmd
             + Utility.getEndCmd()
             + "};\n\n"
         )
