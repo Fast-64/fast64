@@ -93,6 +93,7 @@ class OOT_AddScene(Operator):
         entranceObj.ootEmptyType = "Entrance"
         entranceObj.name = "Entrance"
         entranceObj.ootEntranceProperty.actor.params = "0x0FFF"
+        entranceObj.ootEntranceProperty.actor.params_custom = "0x0FFF"
         parentObject(planeObj, entranceObj)
 
         location += Vector([0, 0, 10])

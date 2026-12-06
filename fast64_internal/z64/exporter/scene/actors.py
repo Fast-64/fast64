@@ -238,8 +238,12 @@ class SceneEntranceActors:
                 if is_oot_features():
                     entranceActor.rot = ", ".join(f"DEG_TO_BINANG({(r * (180 / 0x8000)):.3f})" for r in rot)
                 else:
+                    use_macros = bpy.context.scene.fast64.oot.useDecompFeatures
+
                     # MM seems to use degrees directly
-                    entranceActor.rot = ", ".join(f"SPAWN_ROT_FLAGS({round(r * (180 / 0x8000))}, 0x00)" for r in rot)
+                    rot = [f"SPAWN_ROT_FLAGS({round(r * (180 / 0x8000))}, 0x00)" for r in rot]
+                    rot[1] = rot[1].replace("0x00", "CS_ID_NONE" if use_macros else "0x7F")
+                    entranceActor.rot = ", ".join(rot)
 
                 # force custom params for MM (temp solution until the xml is documented properly)
                 if bpy.context.scene.fast64.oot.can_use_new_actor_panel() and not entranceProp.customActor:
