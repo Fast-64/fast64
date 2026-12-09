@@ -192,7 +192,7 @@ class Texture(TexBase):
                 >> f3d.G_IM_SIZ_VARS[siz + "_SHIFT"]
             ) - 1
         """
-        bit_size = int(re.search("\d+", self.siz).group())
+        bit_size = int(re.search(r"\d+", self.siz).group())
         if bit_size == 4:
             texels = (self.texels + 1) << 2
         else:
@@ -1216,7 +1216,7 @@ class DL(DataParser):
         }
         index = dmem_indices.get(macro.args[0], None)
         if "G_MV_L" in index:
-            light_num = int(re.search("\d", index).group())
+            light_num = int(re.search(r"\d", index).group())
             if light_num >= self.last_mat.num_lights:
                 self.last_mat.ambient_light = LightParent.ambient_from_binary(self.bin_file, macro)
             else:
@@ -1226,7 +1226,7 @@ class DL(DataParser):
     # The highest numbered light is always the ambient light
     def gsSPLight(self, macro: Macro):
         self.NewMat = 1
-        light = re.search("&.+\.", macro.args[0]).group()[1:-1]
+        light = re.search(r"&.+\.", macro.args[0]).group()[1:-1]
         # search light data structs in file
         try:
             light_struct = self.Lights.get(light)
@@ -1237,9 +1237,9 @@ class DL(DataParser):
                 )
             )
         light = LightParent(light, light_struct)
-        light_num = int(re.search("\d", macro.args[1]).group())
+        light_num = int(re.search(r"\d", macro.args[1]).group())
         # period followed by any number of non whitespace chars
-        light_val = getattr(light, re.search("\\.\S+", macro.args[0]).group()[1:])
+        light_val = getattr(light, re.search(r"\.\S+", macro.args[0]).group()[1:])
         if light_num > self.last_mat.num_lights:
             self.last_mat.ambient_light = light_val
         else:
@@ -1249,14 +1249,14 @@ class DL(DataParser):
     # numlights0 still gives one ambient and diffuse light
     def gsSPNumLights(self, macro: Macro):
         self.NewMat = 1
-        num = re.search("\d", macro.args[0]).group()
+        num = re.search(r"\d", macro.args[0]).group()
         num = int(num) if num else 1
         self.last_mat.num_lights = num
         return self._continue_parse
 
     def gsSPLightColor(self, macro: Macro):
         self.NewMat = 1
-        num = re.search("\d", macro.args[0]).group()
+        num = re.search(r"\d", macro.args[0]).group()
         num = int(num) if num else 1
         self.last_mat.light_col[num] = eval(macro.args[-1]).to_bytes(4, "big")
         return self._continue_parse
@@ -1610,7 +1610,7 @@ class DL(DataParser):
             # texels and dxt commonly use math/expressions
             if "CALC_DXT" in macro.args[4]:
                 tex.dxt = 0
-                tex.width = hexOrDecInt(re.search("\d+", macro.args[4]).group())
+                tex.width = hexOrDecInt(re.search(r"\d+", macro.args[4]).group())
             else:
                 tex.dxt = hexOrDecInt(macro.args[4])
             if "*" in macro.args[3]:

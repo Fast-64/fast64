@@ -876,7 +876,7 @@ class OOTF3DContext(F3DContext):
     def vertexFormatPatterns(self, data):
         # position, uv, color/normal
         if "VTX" in data:
-            return ["VTX\s*\(([^,]*),([^,]*),([^,]*),([^,]*),([^,]*),([^,]*),([^,]*),([^,]*),([^,]*)\)"]
+            return [r"VTX\s*\(([^,]*),([^,]*),([^,]*),([^,]*),([^,]*),([^,]*),([^,]*),([^,]*),([^,]*)\)"]
         else:
             return F3DContext.vertexFormatPatterns(self, data)
 

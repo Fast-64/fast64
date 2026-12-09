@@ -1912,7 +1912,7 @@ def removeDL(sourcePath, headerPath, DLName):
     originalDataH = DLDataH
 
     matchResult = re.search(
-        "Gfx\s*" + re.escape(DLName) + "\s*\[\s*[0-9x]*\s*\]\s*=\s*\{([^}]*)}\s*;\s*", DLDataC, re.DOTALL
+        r"Gfx\s*" + re.escape(DLName) + r"\s*\[\s*[0-9x]*\s*\]\s*=\s*\{([^}]*)}\s*;\s*", DLDataC, re.DOTALL
     )
     if matchResult is not None:
         DLDataC = DLDataC[: matchResult.start(0)] + DLDataC[matchResult.end(0) :]

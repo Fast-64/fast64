@@ -121,7 +121,7 @@ def roundUpToPowerOf2(n):
 
 
 def getDeclaration(data, name):
-    matchResult = re.search("extern\s*[A-Za-z0-9\_]*\s*" + re.escape(name) + "\s*(\[[^;\]]*\])?;\s*", data, re.DOTALL)
+    matchResult = re.search(r"extern\s*[A-Za-z0-9\_]*\s*" + re.escape(name) + r"\s*(\[[^;\]]*\])?;\s*", data, re.DOTALL)
     return matchResult
 
 
@@ -568,10 +568,10 @@ def enableExtendedRAM(baseDir):
     segmentData = segmentFile.read()
     segmentFile.close()
 
-    matchResult = re.search("#define\s*USE\_EXT\_RAM", segmentData)
+    matchResult = re.search(r"#define\s*USE\_EXT\_RAM", segmentData)
 
     if not matchResult:
-        matchResult = re.search("#ifndef\s*USE\_EXT\_RAM", segmentData)
+        matchResult = re.search(r"#ifndef\s*USE\_EXT\_RAM", segmentData)
         if matchResult is None:
             raise PluginError(
                 "When trying to enable extended RAM, " + "could not find '#ifndef USE_EXT_RAM' in include/segments.h."
@@ -813,7 +813,7 @@ def overwriteData(headerRegex, name, value, filePath, writeNewBeforeString, isFu
         matchResult = re.search(
             headerRegex
             + re.escape(name)
-            + ("\s*\((((?!\)).)*)\)\s*\{(((?!\}).)*)\}" if isFunction else "\[\]\s*=\s*\{(((?!;).)*);")
+            + (r"\s*\((((?!\)).)*)\)\s*\{(((?!\}).)*)\}" if isFunction else r"\[\]\s*=\s*\{(((?!;).)*);")
             + post_regex,
             data,
             re.DOTALL,

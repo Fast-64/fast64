@@ -130,7 +130,7 @@ class ZoomOutMasks:
 
     def write(self, filepath):
         matchResult = re.search(
-            "u8\s*sZoomOutAreaMasks\s*\[\]\s*=\s*\{" + "(((?!\}).)*)\}\s*;", self.originalData, re.DOTALL
+            r"u8\s*sZoomOutAreaMasks\s*\[\]\s*=\s*\{" + r"(((?!\}).)*)\}\s*;", self.originalData, re.DOTALL
         )
 
         if matchResult is None:
@@ -393,7 +393,7 @@ def parseCourseDefines(filepath):
     scriptData = scriptFile.read()
     scriptFile.close()
 
-    matchResult = re.search("(\w*)\((((?!\)).)+)\)", scriptData, re.DOTALL)
+    matchResult = re.search(r"(\w*)\((((?!\)).)+)\)", scriptData, re.DOTALL)
     if matchResult is None:
         raise PluginError('Path "' + filepath + '" does not have any course define macros in it.')
     headerInfo = scriptData[: matchResult.start(0)]
@@ -417,7 +417,7 @@ def parseLevelDefines(filepath):
     scriptData = scriptFile.read()
     scriptFile.close()
 
-    matchResult = re.search("(\w*)\((((?!\)).)*)\)", scriptData, re.DOTALL)
+    matchResult = re.search(r"(\w*)\((((?!\)).)*)\)", scriptData, re.DOTALL)
     if matchResult is None:
         raise PluginError('Path "' + filepath + '" does not have any level define macros in it.')
     headerInfo = scriptData[: matchResult.start(0)]
@@ -433,7 +433,7 @@ def parseZoomMasks(filepath):
     cameraData = cameraFile.read()
     cameraFile.close()
 
-    matchResult = re.search("u8\s*sZoomOutAreaMasks\s*\[\]\s*=\s*\{" + "(((?!\}).)*)\}\s*;", cameraData, re.DOTALL)
+    matchResult = re.search(r"u8\s*sZoomOutAreaMasks\s*\[\]\s*=\s*\{" + r"(((?!\}).)*)\}\s*;", cameraData, re.DOTALL)
 
     if matchResult is None:
         raise PluginError('Could not find sZoomOutAreaMasks in "' + filepath + '".')
@@ -515,7 +515,7 @@ def stringToMacros(data):
             comment = ""
         else:
             comment = comment.strip()
-        arguments = re.sub("\/\*(\*(?!\/)|[^*])*\*\/", "", arguments)
+        arguments = re.sub(r"\/\*(\*(?!\/)|[^*])*\*\/", "", arguments)
         arguments = [arg.strip() for arg in arguments.split(",")]
 
         macroData.append(Macro(function, arguments, comment))
@@ -535,7 +535,7 @@ def setStartLevel(basePath, levelEnum):
     filepath = os.path.join(basePath, "levels/menu/script.c")
     data = getDataFromFile(filepath)
 
-    newData = re.sub("SET\_REG\((((?!\)).)*)\)", "SET_REG(" + levelEnum + ")", data, count=1)
+    newData = re.sub(r"SET\_REG\((((?!\)).)*)\)", "SET_REG(" + levelEnum + ")", data, count=1)
     if newData != data:
         saveDataToFile(filepath, newData)
 
@@ -545,13 +545,13 @@ def add_act_selector_ignore(base_path, level_enum):
     data = getDataFromFile(file_path)
 
     try:
-        function_start = re.search("s32\s*lvl\_set\_current\_level\s*\((((?!\)).)*)\)\s*\{", data, re.DOTALL).end()
+        function_start = re.search(r"s32\s*lvl\_set\_current\_level\s*\((((?!\)).)*)\)\s*\{", data, re.DOTALL).end()
     except:
         raise PluginError('Could not find lvl_set_current_level in "' + file_path + '".')
 
     try:
         function_end = (
-            re.search("\s*return\s*(?:(?!(0|FALSE)).)*?;", data[function_start:], re.DOTALL).start() + function_start
+            re.search(r"\s*return\s*(?:(?!(0|FALSE)).)*?;", data[function_start:], re.DOTALL).start() + function_start
         )
     except:
         raise PluginError('Could not find final return in lvl_set_current_level in "' + file_path + '".')
@@ -559,7 +559,7 @@ def add_act_selector_ignore(base_path, level_enum):
     function_contents = data[function_start:function_end]
 
     check_result = re.search(
-        "if\s*\(gCurrLevelNum\s*==\s*" + level_enum + "\)\s*return\s*0;", function_contents, re.DOTALL
+        r"if\s*\(gCurrLevelNum\s*==\s*" + level_enum + r"\)\s*return\s*0;", function_contents, re.DOTALL
     )
     if check_result is not None:
         return
@@ -576,13 +576,13 @@ def remove_act_selector_ignore(base_path, level_enum):
     data = getDataFromFile(file_path)
 
     try:
-        function_start = re.search("s32\s*lvl\_set\_current\_level\s*\((((?!\)).)*)\)\s*\{", data, re.DOTALL).end()
+        function_start = re.search(r"s32\s*lvl\_set\_current\_level\s*\((((?!\)).)*)\)\s*\{", data, re.DOTALL).end()
     except:
         raise PluginError('Could not find lvl_set_current_level in "' + file_path + '".')
 
     try:
         function_end = (
-            re.search("\s*return\s*(?:(?!(0|FALSE)).)*?;", data[function_start:], re.DOTALL).start() + function_start
+            re.search(r"\s*return\s*(?:(?!(0|FALSE)).)*?;", data[function_start:], re.DOTALL).start() + function_start
         )
     except:
         raise PluginError('Could not find final return in lvl_set_current_level in "' + file_path + '".')
@@ -590,7 +590,7 @@ def remove_act_selector_ignore(base_path, level_enum):
     function_contents = data[function_start:function_end]
 
     new_function_contents = re.sub(
-        "\s*?if\s*\(gCurrLevelNum\s*==\s*" + level_enum + "\)\s*return\s*0;", "", function_contents, re.DOTALL
+        r"\s*?if\s*\(gCurrLevelNum\s*==\s*" + level_enum + r"\)\s*return\s*0;", "", function_contents, re.DOTALL
     )
 
     if function_contents != new_function_contents:
@@ -650,7 +650,7 @@ def parseLevelScript(filepath, levelName):
 
     level_script = LevelScript(levelName)
 
-    for matchResult in re.finditer('#include\s*"actors/(\w*)\.h"', scriptData):
+    for matchResult in re.finditer(r'#include\s*"actors/(\w*)\.h"', scriptData):
         level_script.actorIncludes.append(matchResult.group(0))
 
     def parse_macros(script_contents, level_script):
@@ -685,7 +685,7 @@ def parseLevelScript(filepath, levelName):
         for script_macro in level_script.levelFunctions:
             script_ptr = script_macro.args[0]
             match_result = re.search(
-                f"const\s*LevelScript\s*{script_ptr}\[\]\s*=\s*\{{" + "(((?!\}).)*)\}\s*;", scriptData, re.DOTALL
+                rf"const\s*LevelScript\s*{script_ptr}\[\]\s*=\s*\{{" + r"(((?!\}).)*)\}\s*;", scriptData, re.DOTALL
             )
             print(match_result, script_ptr)
             if not match_result:
@@ -695,7 +695,7 @@ def parseLevelScript(filepath, levelName):
             parse_sub_scripts(scriptData, sub_script)
 
     match_result = re.search(
-        "const\s*LevelScript\s*level\_\w*\_entry\[\]\s*=\s*\{" + "(((?!\}).)*)\}\s*;", scriptData, re.DOTALL
+        r"const\s*LevelScript\s*level\_\w*\_entry\[\]\s*=\s*\{" + r"(((?!\}).)*)\}\s*;", scriptData, re.DOTALL
     )
 
     if match_result is None:
@@ -710,9 +710,9 @@ def parseLevelScript(filepath, levelName):
 
 def overwritePuppycamData(filePath, levelToReplace, newPuppycamTriggers):
     # Splits the file into what's before, inside, and after the array
-    arrayEntiresRegex = "(.+struct\s+newcam_hardpos\s+newcam_fixedcam\[\]\s+=\s+{)(.+)(\};)"
+    arrayEntiresRegex = r"(.+struct\s+newcam_hardpos\s+newcam_fixedcam\[\]\s+=\s+{)(.+)(\};)"
     # Splits the individual entries in the array apart
-    structEntry = "(.+?\{.+?\}.+?\n)"
+    structEntry = r"(.+?\{.+?\}.+?\n)"
 
     if os.path.exists(filePath):
         dataFile = open(filePath, "r")
@@ -730,7 +730,7 @@ def overwritePuppycamData(filePath, levelToReplace, newPuppycamTriggers):
             for entry in entriesList:
                 if (
                     re.search(
-                        "(\{\s?" + levelToReplace + "\s?,)", re.sub("(/\*.+?\*/)|(//.+?\n)", "", entry), re.DOTALL
+                        r"(\{\s?" + levelToReplace + r"\s?,)", re.sub(r"(/\*.+?\*/)|(//.+?\n)", "", entry), re.DOTALL
                     )
                     is None
                 ):
@@ -975,7 +975,7 @@ def exportLevelC(obj, transformMatrix, level_name, exportDir, savePNG, customExp
 
     # Remove old areas.
     for folder in os.listdir(level_dir):
-        if re.search("area\_\d+", folder):
+        if re.search(r"area\_\d+", folder):
             existingArea = False
             for index, areaObj in area_dict.items():
                 if folder == f"area_{index}":
@@ -1079,7 +1079,7 @@ def exportLevelC(obj, transformMatrix, level_name, exportDir, savePNG, customExp
         cameraPath = os.path.join(exportDir, resolveCameraPath(sm64_props, level_name))
         if os.path.exists(cameraPath):
             overwriteData(
-                "struct\s*CameraTrigger\s*",
+                r"struct\s*CameraTrigger\s*",
                 levelCameraVolumeName,
                 level_data.camera_data,
                 cameraPath,
@@ -1092,7 +1092,7 @@ def exportLevelC(obj, transformMatrix, level_name, exportDir, savePNG, customExp
                 with open(cameraPath, "a+") as f:
                     pass
             overwriteData(
-                "struct\s*CameraTrigger\s*",
+                r"struct\s*CameraTrigger\s*",
                 levelCameraVolumeName,
                 level_data.camera_data,
                 cameraPath,

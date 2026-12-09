@@ -49,7 +49,7 @@ def getFrameData(filepath: str, animData: str, frameDataName: str):
 
 
 def getJointIndices(filepath, animData, jointIndicesName):
-    matchResult = re.search(re.escape(jointIndicesName) + "\s*\[\s*[0-9]*\s*\]\s*=\s*\{([^;]*);", animData, re.DOTALL)
+    matchResult = re.search(re.escape(jointIndicesName) + r"\s*\[\s*[0-9]*\s*\]\s*=\s*\{([^;]*);", animData, re.DOTALL)
     if matchResult is None:
         raise PluginError("Cannot find animation joint indices data named " + jointIndicesName + " in " + filepath)
     data = matchResult.group(1)
@@ -59,7 +59,7 @@ def getJointIndices(filepath, animData, jointIndicesName):
 
     jointIndicesData = [
         [hexOrDecInt(match.group(i)) for i in range(1, 4)]
-        for match in re.finditer("\{([^,\}]*),([^,\}]*),([^,\}]*)\s*,?\s*\}", data, re.DOTALL)
+        for match in re.finditer(r"\{([^,\}]*),([^,\}]*),([^,\}]*)\s*,?\s*\}", data, re.DOTALL)
     ]
 
     return jointIndicesData

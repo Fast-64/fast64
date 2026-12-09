@@ -160,16 +160,16 @@ def appendSecondaryGeolayout(geoDirPath, geoName1, geoName2, additionalNode=""):
 
 def replaceStarReferences(basePath):
     kleptoPattern = (
-        "GEO\_SCALE\(0x00\, 16384\)\,\s*"
-        + "GEO\_OPEN\_NODE\(\)\,\s*"
-        + "GEO\_ASM\([^\)]*?\)\,\s*"
-        + "GEO\_TRANSLATE\_ROTATE\_WITH\_DL\([^\)]*? star\_seg3.*?GEO\_CLOSE\_NODE\(\)\,"
+        r"GEO\_SCALE\(0x00\, 16384\)\,\s*"
+        + r"GEO\_OPEN\_NODE\(\)\,\s*"
+        + r"GEO\_ASM\([^\)]*?\)\,\s*"
+        + r"GEO\_TRANSLATE\_ROTATE\_WITH\_DL\([^\)]*? star\_seg3.*?GEO\_CLOSE\_NODE\(\)\,"
     )
 
     unagiPattern = (
-        "GEO\_SCALE\(0x00\, 16384\)\,\s*"
-        + "GEO\_OPEN\_NODE\(\)\,\s*"
-        + "GEO\_TRANSLATE\_ROTATE\_WITH\_DL\([^\)]*? star\_seg3.*?GEO\_CLOSE\_NODE\(\)\,"
+        r"GEO\_SCALE\(0x00\, 16384\)\,\s*"
+        + r"GEO\_OPEN\_NODE\(\)\,\s*"
+        + r"GEO\_TRANSLATE\_ROTATE\_WITH\_DL\([^\)]*? star\_seg3.*?GEO\_CLOSE\_NODE\(\)\,"
     )
 
     unagiReplacement = (
@@ -201,10 +201,10 @@ def replaceStarReferences(basePath):
 
 def replaceTransparentStarReferences(basePath):
     pattern = (
-        "GEO\_SCALE\(0x00\, 16384\)\,\s*"
-        + "GEO\_OPEN\_NODE\(\)\,\s*"
-        + "GEO\_ASM\([^\)]*?\)\,\s*"
-        + "GEO\_TRANSLATE\_ROTATE\_WITH\_DL\([^\)]*? transparent_star\_seg3.*?GEO\_CLOSE\_NODE\(\)\,"
+        r"GEO\_SCALE\(0x00\, 16384\)\,\s*"
+        + r"GEO\_OPEN\_NODE\(\)\,\s*"
+        + r"GEO\_ASM\([^\)]*?\)\,\s*"
+        + r"GEO\_TRANSLATE\_ROTATE\_WITH\_DL\([^\)]*? transparent_star\_seg3.*?GEO\_CLOSE\_NODE\(\)\,"
     )
 
     kleptoReplacement = (
@@ -222,12 +222,12 @@ def replaceTransparentStarReferences(basePath):
 
 
 def replaceCapReferences(basePath):
-    pattern = "GEO\_TRANSLATE\_ROTATE\_WITH\_DL\([^\)]*?mario\_cap\_seg3.*?\)\,"
+    pattern = r"GEO\_TRANSLATE\_ROTATE\_WITH\_DL\([^\)]*?mario\_cap\_seg3.*?\)\,"
     kleptoPattern = (
-        "GEO\_SCALE\(0x00\, 16384\)\,\s*"
-        + "GEO\_OPEN\_NODE\(\)\,\s*"
-        + "GEO\_ASM\([^\)]*?\)\,\s*"
-        + "GEO\_TRANSLATE\_ROTATE\_WITH\_DL\([^\)]*? mario\_cap\_seg3.*?GEO\_CLOSE\_NODE\(\)\,"
+        r"GEO\_SCALE\(0x00\, 16384\)\,\s*"
+        + r"GEO\_OPEN\_NODE\(\)\,\s*"
+        + r"GEO\_ASM\([^\)]*?\)\,\s*"
+        + r"GEO\_TRANSLATE\_ROTATE\_WITH\_DL\([^\)]*? mario\_cap\_seg3.*?GEO\_CLOSE\_NODE\(\)\,"
     )
 
     kleptoReplacement = (

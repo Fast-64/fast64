@@ -220,7 +220,7 @@ def exportTexRectToC(dirPath, texProp, texDir, savePNG, name, exportToProject, p
         )
 
         # Write/Overwrite function to hud.c
-        overwriteData("void\s*", fTexRect.name, code, hudPath, projectExportData[1], True, post_regex=r"\s?")
+        overwriteData(r"void\s*", fTexRect.name, code, hudPath, projectExportData[1], True, post_regex=r"\s?")
 
     else:
         exportData = fTexRect.to_c(savePNG, texDir, formater)
@@ -264,19 +264,19 @@ def modifyDLForHUD(data):
     )
 
     data = re.sub(
-        "Gfx\* gDisplayListHead\) \{\n",
+        r"Gfx\* gDisplayListHead\) \{\n",
         "s32 x, s32 y, s32 width, s32 height, s32 s, s32 t) {\n" + negativePosHandling,
         data,
     )
 
     # Remove display list end command and return value
-    data = re.sub("\tgSPEndDisplayList\(gDisplayListHead\+\+\)\;\n\treturn gDisplayListHead;\n", "", data)
+    data = re.sub(r"\tgSPEndDisplayList\(gDisplayListHead\+\+\)\;\n\treturn gDisplayListHead;\n", "", data)
     data = "void" + data[4:]
 
     # Apply positional arguments to SPScisTextureRectangle
     matchResult = re.search(
-        "gSPScisTextureRectangle\(gDisplayListHead\+\+\,"
-        + " (((?!\,).)*)\, (((?!\,).)*)\, (((?!\,).)*)\, (((?!\,).)*)\, (((?!\,).)*)\, (((?!\,).)*)\, (((?!\,).)*)\,",
+        r"gSPScisTextureRectangle\(gDisplayListHead\+\+\,"
+        + r" (((?!\,).)*)\, (((?!\,).)*)\, (((?!\,).)*)\, (((?!\,).)*)\, (((?!\,).)*)\, (((?!\,).)*)\, (((?!\,).)*)\,",
         data,
     )
     if matchResult:

@@ -22,7 +22,7 @@ def readSegmentInfo(baseDir):
     compressionFmt = bpy.context.scene.fast64.sm64.compression_format
     segDict = {}
     for matchResult in re.finditer(
-        "(?<!#define )STANDARD\_OBJECTS\(" + "(((?!\,).)*)\,\s*(((?!\,).)*)\,\s*(((?!\)).)*)\)", ldData
+        r"(?<!#define )STANDARD\_OBJECTS\(" + r"(((?!\,).)*)\,\s*(((?!\,).)*)\,\s*(((?!\)).)*)\)", ldData
     ):
         segDict[matchResult.group(1).strip()] = (
             "_" + matchResult.group(1) + "_" + compressionFmt + "SegmentRomStart",
@@ -35,18 +35,18 @@ def readSegmentInfo(baseDir):
     levelData = levelFile.read()
     levelFile.close()
     for matchResult in re.finditer(
-        "DEFINE\_LEVEL\(\s*"
-        + "(((?!\,).)*)\,\s*"
-        + "(((?!\,).)*)\,\s*"  # internal name
-        + "(((?!\,).)*)\,\s*"  # level enum
-        + "(((?!\,).)*)\,\s*"  # course enum
-        + "(((?!\,).)*)\,\s*"  # folder name
-        + "(((?!\,).)*)\,\s*"  # texture bin
-        + "(((?!\,).)*)\,\s*"  # acoustic reach
-        + "(((?!\,).)*)\,\s*"  # echo level 1
-        + "(((?!\,).)*)\,\s*"  # echo level 2
-        + "(((?!\,).)*)\,\s*"  # echo level 3
-        + "(((?!\)).)*)\)",  # dynamic music table  # camera table
+        r"DEFINE\_LEVEL\(\s*"
+        + r"(((?!\,).)*)\,\s*"
+        + r"(((?!\,).)*)\,\s*"  # internal name
+        + r"(((?!\,).)*)\,\s*"  # level enum
+        + r"(((?!\,).)*)\,\s*"  # course enum
+        + r"(((?!\,).)*)\,\s*"  # folder name
+        + r"(((?!\,).)*)\,\s*"  # texture bin
+        + r"(((?!\,).)*)\,\s*"  # acoustic reach
+        + r"(((?!\,).)*)\,\s*"  # echo level 1
+        + r"(((?!\,).)*)\,\s*"  # echo level 2
+        + r"(((?!\,).)*)\,\s*"  # echo level 3
+        + r"(((?!\)).)*)\)",  # dynamic music table  # camera table
         levelData,
     ):
         segDict[matchResult.group(7).strip()] = ("_" + matchResult.group(7) + "_segment_7SegmentRomStart", 7, None)
@@ -61,14 +61,14 @@ def writeSegmentROMTable(baseDir):
 
     if "uintptr_t sSegmentROMTable[32];" not in memData:
         memData = re.sub(
-            "(?<!extern )uintptr\_t sSegmentTable\[32\]\;",
+            r"(?<!extern )uintptr\_t sSegmentTable\[32\]\;",
             "\nuintptr_t sSegmentTable[32];\nuintptr_t sSegmentROMTable[32];",
             memData,
             re.DOTALL,
         )
 
         memData = re.sub(
-            "set\_segment\_base\_addr\s*\((((?!\)).)*)\)\s*;",
+            r"set\_segment\_base\_addr\s*\((((?!\)).)*)\)\s*;",
             r"set_segment_base_addr(\1); sSegmentROMTable[segment] = (uintptr_t) srcStart;",
             memData,
             re.DOTALL,
@@ -309,7 +309,7 @@ def createTexScrollHeadersGroup(exportDir, groupName, dataInclude):
         + "();\n\t}\n"
     )
 
-    matchResult = re.search("void\s*scroll\_textures" + "\s*\(\)\s*\{\s*(.*)\n\}", texscrollDataC, re.DOTALL)
+    matchResult = re.search(r"void\s*scroll\_textures" + r"\s*\(\)\s*\{\s*(.*)\n\}", texscrollDataC, re.DOTALL)
     if matchResult:
         functionCalls = matchResult.group(1)
 
@@ -389,7 +389,7 @@ def writeTexScrollHeadersGroup(
 
     scrollFunction = f"{topLevelScrollFunc}();\n"
     matchResult = re.search(
-        "void\s*scroll\_textures\_" + re.escape(groupName) + "\s*\(\)\s*{\s*" + "(((?!\}).)*)\}", groupDataC, re.DOTALL
+        r"void\s*scroll\_textures\_" + re.escape(groupName) + r"\s*\(\)\s*{\s*" + r"(((?!\}).)*)\}", groupDataC, re.DOTALL
     )
     if matchResult:
         functionCalls = matchResult.group(1)
@@ -437,7 +437,7 @@ def removeTexScrollHeadersGroup(exportDir: str, includeC: str, includeH: str, gr
 
         scrollFunction = f"{topLevelScrollFunc}();\n"
         matchResult = re.search(
-            "void\s*scroll\_textures\_" + re.escape(groupName) + "\s*\(\)\s*{\s*" + "(((?!\}).)*)\}",
+            r"void\s*scroll\_textures\_" + re.escape(groupName) + r"\s*\(\)\s*{\s*" + r"(((?!\}).)*)\}",
             groupDataC,
             re.DOTALL,
         )
