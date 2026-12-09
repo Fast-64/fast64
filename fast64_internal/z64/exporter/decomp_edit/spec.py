@@ -239,7 +239,9 @@ class SpecUtility:
         segments_to_remove: list[str] = []
         for entry in spec_file.get_entries_flattened():
             # Note: you cannot do startswith(scene_name), ex. entra vs entra_n
-            if entry.get_name() == f"{scene_name}_scene" or re.match(rf"^{scene_name}\_room\_[0-9]+$", entry.get_name()):
+            if entry.get_name() == f"{scene_name}_scene" or re.match(
+                rf"^{scene_name}\_room\_[0-9]+$", entry.get_name()
+            ):
                 segments_to_remove.append(entry.get_name())
 
         # remove the segments

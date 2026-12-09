@@ -389,7 +389,9 @@ def writeTexScrollHeadersGroup(
 
     scrollFunction = f"{topLevelScrollFunc}();\n"
     matchResult = re.search(
-        r"void\s*scroll\_textures\_" + re.escape(groupName) + r"\s*\(\)\s*{\s*" + r"(((?!\}).)*)\}", groupDataC, re.DOTALL
+        r"void\s*scroll\_textures\_" + re.escape(groupName) + r"\s*\(\)\s*{\s*" + r"(((?!\}).)*)\}",
+        groupDataC,
+        re.DOTALL,
     )
     if matchResult:
         functionCalls = matchResult.group(1)
