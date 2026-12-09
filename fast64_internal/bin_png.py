@@ -155,7 +155,7 @@ def convert_tex_bin(fmt: str, width: int, height: int, im_siz: int, byte_stream:
         "G_IM_FMT_IA": convert_IA_tex,
         "G_IM_FMT_RGBA": convert_RGBA_tex,
     }
-    im_siz = int(re.search("\d+", im_siz).group())
+    im_siz = int(re.search(r"\d+", im_siz).group())
     return funcs.get(fmt)(int(width), int(height), im_siz, byte_stream, pal_stream)
 
 
@@ -169,5 +169,5 @@ def convert_tex_c(fmt: str, width: int, height: int, im_siz: int, byte_stream: b
     byte_stream = bytes([int(a.strip(), 0x10) for a in byte_stream.split(",") if "0x" in a])
     if pal_stream:
         pal_stream = bytes([int(a.strip(), 0x10) for a in pal_stream.split(",") if "0x" in a])
-    im_siz = int(re.search("\d+", im_siz).group())
+    im_siz = int(re.search(r"\d+", im_siz).group())
     return funcs.get(fmt)(int(width), int(height), im_siz, byte_stream, pal_stream)

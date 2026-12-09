@@ -459,8 +459,8 @@ class DataParser(BinProcess):
         # have to deal with nested macros, such as with calc_dxt() in f3d
         # maybe there is a way to oneline with regex?
         str_macro = macro[args_start + 1 : macro.rfind(")")] + ","
-        nested_paren_regex = "[\w\s]*?\([\w\s*()\-<>+\/]+\)\s*?,"
-        arg_regex = "[\w\s*()\\-<>+\\/]+"
+        nested_paren_regex = r"[\w\s]*?\([\w\s*()\-<>+\/]+\)\s*?,"
+        arg_regex = r"[\w\s*()\\-<>+\\/]+"
         nested_args = [*re.finditer(nested_paren_regex, str_macro)]
         if not nested_args:
             macro_args = macro[args_start + 1 : macro.rfind(")")].split(",")
@@ -495,8 +495,8 @@ def parse_ptr(entry_id: str):
     """
     if type(entry_id) is not str:
         return entry_id
-    entry_id = re.sub("^\(.*\)", "", entry_id)  # rm casts
-    ptrs = re.split("[+\-*\/]", entry_id)
+    entry_id = re.sub(r"^\(.*\)", "", entry_id)  # rm casts
+    ptrs = re.split(r"[+\-*\/]", entry_id)
     if len(ptrs) == 1:
         return entry_id
     # there are operators in ptr, warning required
@@ -514,7 +514,7 @@ def evaluate_macro(line: str, macro_check: str):
 
 def pre_parse_file(file: TextIO, macro_check: str) -> list[str]:
     """gets rid of comments, whitespace and macros in a file"""
-    multi_line_comment_regx = "/\*[^*]*\*+(?:[^/*][^*]*\*+)*/"
+    multi_line_comment_regx = r"/\*[^*]*\*+(?:[^/*][^*]*\*+)*/"
     file = re.sub(multi_line_comment_regx, "", file.read())
     skip_macro = 0  # bool to skip during macros
     output_lines = []

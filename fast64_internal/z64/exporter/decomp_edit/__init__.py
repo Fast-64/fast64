@@ -27,7 +27,7 @@ class Files:  # TODO: find a better name
         for filename in os.listdir(scenePath):
             filepath = os.path.join(scenePath, filename)
             if os.path.isfile(filepath):
-                match = re.match(scene.name + "\_room\_(\d+)\.[ch]", filename)
+                match = re.match(scene.name + r"\_room\_(\d+)\.[ch]", filename)
                 if match is not None and int(match.group(1)) >= len(scene.rooms.entries):
                     os.remove(filepath)
 

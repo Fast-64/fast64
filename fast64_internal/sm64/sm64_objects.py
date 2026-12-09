@@ -1537,7 +1537,7 @@ class BehaviorScriptProperty(bpy.types.PropertyGroup):
             else:
                 return enum, None
         if "Field" in arg_name:
-            digit = search[0][-1] if (search := findall("Field\s\d", arg_name)) else ""
+            digit = search[0][-1] if (search := findall(r"Field\s\d", arg_name)) else ""
             enum = f"object_fields{digit}"
             if getattr(self, enum) == "Custom":
                 return field, enum

@@ -281,19 +281,19 @@ class F3DContext:
         # position, uv, color/normal
         return [
             # decomp format
-            "\{\s*\{\s*"
-            + "\{([^,\}]*),([^,\}]*),([^,\}]*)\}\s*,"
-            + "([^,\}]*),\s*"
-            + "\{([^,\}]*),([^,\}]*)\}\s*,\s*"
-            + "\{([^,\}]*),([^,\}]*),([^,\}]*),([^,\}]*)\}\s*"
-            + "\}\s*\}",
+            r"\{\s*\{\s*"
+            + r"\{([^,\}]*),([^,\}]*),([^,\}]*)\}\s*,"
+            + r"([^,\}]*),\s*"
+            + r"\{([^,\}]*),([^,\}]*)\}\s*,\s*"
+            + r"\{([^,\}]*),([^,\}]*),([^,\}]*),([^,\}]*)\}\s*"
+            + r"\}\s*\}",
             # nusys format
-            "\{\s*"
-            + "([^,\}]*),([^,\}]*),([^,\}]*),"
-            + "([^,\}]*),"
-            + "([^,\}]*),([^,\}]*),"
-            + "([^,\}]*),([^,\}]*),([^,\}]*),([^,\}]*)\s*"
-            + "\}",
+            r"\{\s*"
+            + r"([^,\}]*),([^,\}]*),([^,\}]*),"
+            + r"([^,\}]*),"
+            + r"([^,\}]*),([^,\}]*),"
+            + r"([^,\}]*),([^,\}]*),([^,\}]*),([^,\}]*)\s*"
+            + r"\}",
         ]
 
     def addMatrix(self, name, matrix):
@@ -934,7 +934,7 @@ class F3DContext:
         lightReference = command.params[0]
         lightIndex = self.getLightIndex(command.params[1])
 
-        match = re.search("([A-Za-z0-9\_]*)\.(l(\[([0-9])\])?)?(a)?", lightReference)
+        match = re.search(r"([A-Za-z0-9\_]*)\.(l(\[([0-9])\])?)?(a)?", lightReference)
         if match is None:
             print(
                 "Could not handle parsing of light reference: "

@@ -160,16 +160,16 @@ def appendSecondaryGeolayout(geoDirPath, geoName1, geoName2, additionalNode=""):
 
 def replaceStarReferences(basePath):
     kleptoPattern = (
-        "GEO\_SCALE\(0x00\, 16384\)\,\s*"
-        + "GEO\_OPEN\_NODE\(\)\,\s*"
-        + "GEO\_ASM\([^\)]*?\)\,\s*"
-        + "GEO\_TRANSLATE\_ROTATE\_WITH\_DL\([^\)]*? star\_seg3.*?GEO\_CLOSE\_NODE\(\)\,"
+        r"GEO\_SCALE\(0x00\, 16384\)\,\s*"
+        + r"GEO\_OPEN\_NODE\(\)\,\s*"
+        + r"GEO\_ASM\([^\)]*?\)\,\s*"
+        + r"GEO\_TRANSLATE\_ROTATE\_WITH\_DL\([^\)]*? star\_seg3.*?GEO\_CLOSE\_NODE\(\)\,"
     )
 
     unagiPattern = (
-        "GEO\_SCALE\(0x00\, 16384\)\,\s*"
-        + "GEO\_OPEN\_NODE\(\)\,\s*"
-        + "GEO\_TRANSLATE\_ROTATE\_WITH\_DL\([^\)]*? star\_seg3.*?GEO\_CLOSE\_NODE\(\)\,"
+        r"GEO\_SCALE\(0x00\, 16384\)\,\s*"
+        + r"GEO\_OPEN\_NODE\(\)\,\s*"
+        + r"GEO\_TRANSLATE\_ROTATE\_WITH\_DL\([^\)]*? star\_seg3.*?GEO\_CLOSE\_NODE\(\)\,"
     )
 
     unagiReplacement = (
@@ -201,10 +201,10 @@ def replaceStarReferences(basePath):
 
 def replaceTransparentStarReferences(basePath):
     pattern = (
-        "GEO\_SCALE\(0x00\, 16384\)\,\s*"
-        + "GEO\_OPEN\_NODE\(\)\,\s*"
-        + "GEO\_ASM\([^\)]*?\)\,\s*"
-        + "GEO\_TRANSLATE\_ROTATE\_WITH\_DL\([^\)]*? transparent_star\_seg3.*?GEO\_CLOSE\_NODE\(\)\,"
+        r"GEO\_SCALE\(0x00\, 16384\)\,\s*"
+        + r"GEO\_OPEN\_NODE\(\)\,\s*"
+        + r"GEO\_ASM\([^\)]*?\)\,\s*"
+        + r"GEO\_TRANSLATE\_ROTATE\_WITH\_DL\([^\)]*? transparent_star\_seg3.*?GEO\_CLOSE\_NODE\(\)\,"
     )
 
     kleptoReplacement = (
@@ -222,12 +222,12 @@ def replaceTransparentStarReferences(basePath):
 
 
 def replaceCapReferences(basePath):
-    pattern = "GEO\_TRANSLATE\_ROTATE\_WITH\_DL\([^\)]*?mario\_cap\_seg3.*?\)\,"
+    pattern = r"GEO\_TRANSLATE\_ROTATE\_WITH\_DL\([^\)]*?mario\_cap\_seg3.*?\)\,"
     kleptoPattern = (
-        "GEO\_SCALE\(0x00\, 16384\)\,\s*"
-        + "GEO\_OPEN\_NODE\(\)\,\s*"
-        + "GEO\_ASM\([^\)]*?\)\,\s*"
-        + "GEO\_TRANSLATE\_ROTATE\_WITH\_DL\([^\)]*? mario\_cap\_seg3.*?GEO\_CLOSE\_NODE\(\)\,"
+        r"GEO\_SCALE\(0x00\, 16384\)\,\s*"
+        + r"GEO\_OPEN\_NODE\(\)\,\s*"
+        + r"GEO\_ASM\([^\)]*?\)\,\s*"
+        + r"GEO\_TRANSLATE\_ROTATE\_WITH\_DL\([^\)]*? mario\_cap\_seg3.*?GEO\_CLOSE\_NODE\(\)\,"
     )
 
     kleptoReplacement = (
@@ -813,48 +813,6 @@ def saveGeolayoutC(
                 replaceTransparentStarReferences(exportDir)
             if dirName == "marios_cap" and bpy.context.scene.replaceCapRefs:
                 replaceCapReferences(exportDir)
-
-            """
-			capPath = os.path.join(exportDir, 'actors/mario_cap/geo.inc.c')
-			if dirName == 'marios_cap' and bpy.context.scene.modifyOldGeo:
-				replaceDLReferenceInGeo(capPath, 'marios\_cap\_geo\[\]', 'marios_cap_geo_old[]')
-			if dirName == 'marios_metal_cap' and bpy.context.scene.modifyOldGeo:
-				replaceDLReferenceInGeo(capPath, 'marios\_metal\_cap\_geo\[\]', 'marios_metal_cap_geo_old[]')
-			if dirName == 'marios_wing_cap' and bpy.context.scene.modifyOldGeo:
-				replaceDLReferenceInGeo(capPath, 'marios\_wing\_cap\_geo\[\]', 'marios_wing_cap_geo_old[]')
-			if dirName == 'marios_winged_metal_cap' and bpy.context.scene.modifyOldGeo:
-				replaceDLReferenceInGeo(capPath, 'marios\_winged\_metal\_cap\_geo\[\]', 'marios_winged_metal_cap_geo_old[]')
-
-			koopaPath = os.path.join(exportDir, 'actors/koopa/geo.inc.c')
-			if dirName == 'koopa_with_shell' and bpy.context.scene.modifyOldGeo:
-				replaceDLReferenceInGeo(koopaPath, 'koopa\_with\_shell\_geo\[\]', 'koopa_with_shell_old[]')
-			if dirName == 'koopa_without_shell' and bpy.context.scene.modifyOldGeo:
-				replaceDLReferenceInGeo(koopaPath, 'koopa\_without\_shell\_geo\[\]', 'koopa_without_shell_old[]')
-
-			bobombPath = os.path.join(exportDir, 'actors/bobomb/geo.inc.c')
-			if dirName == 'black_bobomb' and bpy.context.scene.modifyOldGeo:
-				replaceDLReferenceInGeo(bobombPath, 'black\_bobomb\_geo\[\]', 'black\_bobomb\_geo\_old\[\]')
-			if dirName == 'bobomb_buddy' and bpy.context.scene.modifyOldGeo:
-				replaceDLReferenceInGeo(bobombPath, 'bobomb\_buddy\_geo\[\]', 'bobomb\_buddy\_geo\_old\[\]')
-
-			bubblePath = os.path.join(exportDir, 'actors/bubble/geo.inc.c')
-			if dirName == 'purple_marble' and bpy.context.scene.modifyOldGeo:
-				replaceDLReferenceInGeo(bubblePath, 'purple\_marble\_geo\[\]', 'purple\_marble\_geo\_old\[\]')
-
-			# Instances where a geo file has multiple similar geolayouts
-			if dirName == 'bowser':
-				appendSecondaryGeolayout(geoDirPath, 'bowser', 'bowser2')
-			if dirName == 'bowling_ball':
-				appendSecondaryGeolayout(geoDirPath, 'bowling_ball', 'bowling_ball_track')
-			if dirName == 'blue_fish':
-				appendSecondaryGeolayout(geoDirPath, 'fish', 'fish_shadow', 'GEO_SHADOW(SHADOW_CIRCLE_4_VERTS, 0x9B, 50)')
-			if dirName == 'bowser_key':
-				appendSecondaryGeolayout(geoDirPath, 'bowser_key', 'bowser_key_cutscene')
-			if dirName == 'breakable_box':
-				appendSecondaryGeolayout(geoDirPath, 'breakable_box', 'breakable_box_small')
-			if dirName == 'bully':
-				appendSecondaryGeolayout(geoDirPath, 'bully', 'bully_boss', 'GEO_SCALE(0x00, 0x2000), GEO_NODE_OPEN(),')
-			"""
 
             texscrollIncludeC = '#include "actors/' + dirName + '/texscroll.inc.c"'
             texscrollIncludeH = '#include "actors/' + dirName + '/texscroll.inc.h"'
