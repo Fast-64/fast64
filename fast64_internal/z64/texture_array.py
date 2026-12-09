@@ -168,9 +168,6 @@ def getTextureArrays(actorData: str, flipbookArrayIndex2D: int) -> dict[str, Tex
             texture_name_list = [item for item in arrayMatchData[flipbookArrayIndex2D].split(",")]
             textureList = [item for item in stripComments(texture_name_list) if item != "NULL" and item != ""]
 
-            # handle trailing comma
-            if textureList[-1] == "":
-                textureList.pop()
             flipbookList[arrayName] = TextureFlipbook(arrayName, "Array", textureList)
     else:
         array_type = r"void\s*\*" if game_data.z64.is_oot() else r"TexturePtr"
