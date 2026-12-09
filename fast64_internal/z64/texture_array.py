@@ -169,7 +169,7 @@ def getTextureArrays(actorData: str, flipbookArrayIndex2D: int) -> dict[str, Tex
             textureList = [item for item in stripComments(texture_name_list) if item != "NULL" and item != ""]
 
             # handle trailing comma
-            if textureList[-1] == "":
+            if len(textureList) > 0 and textureList[-1] == "":
                 textureList.pop()
             flipbookList[arrayName] = TextureFlipbook(arrayName, "Array", textureList)
     else:
