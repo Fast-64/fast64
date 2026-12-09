@@ -152,15 +152,28 @@ class Z64_HalfdayItem(PropertyGroup):
         drawCollectionOps(row.row(align=True), index, "Actor Halfday", None, owner.name, compact=True)
 
 
-# TODO: remove
-def update_cutscene_index(self, context: Context):
-    if self.headerIndex < game_data.z64.cs_index_start:
-        self.headerIndex = game_data.z64.cs_index_start
-
-
 class OOTActorHeaderItemProperty(PropertyGroup):
-    headerIndex: IntProperty(name="Scene Setup", min=4, default=4)
+    headerIndex: IntProperty(
+        name="Scene Setup",
+        get=lambda self: self.get_cs_index(),
+        set=lambda self, value: self.set_cs_index(value),
+        default=1,
+    )
     expandTab: BoolProperty(name="Expand Tab")
+
+    internal_cs_index: IntProperty()
+
+    def get_cs_index(self):
+        if self.internal_cs_index < game_data.z64.cs_index_start:
+            return game_data.z64.cs_index_start
+
+        return self.internal_cs_index
+
+    def set_cs_index(self, value: int):
+        if value < game_data.z64.cs_index_start:
+            value = game_data.z64.cs_index_start
+
+        self.internal_cs_index = value
 
     def draw_props(
         self,
@@ -324,6 +337,9 @@ class OOTActorProperty(PropertyGroup):
     halfday_bits: CollectionProperty(type=Z64_HalfdayItem)
     use_global_actor_cs: BoolProperty(name="Use Global Actor Cutscene", default=False)
     actor_cs_index: IntProperty(min=0, max=127, default=127)
+
+    # MM features
+    actor_flags: StringProperty(default="0x0000")
 
     @staticmethod
     def upgrade_object(obj: Object):
@@ -580,6 +596,9 @@ class OOTActorProperty(PropertyGroup):
             split.label(text="Actor ID")
             split.label(text=getEnumName(game_data.z64.get_enum("actor_id"), self.actor_id))
 
+            if not is_oot_features():
+                prop_split(actorIDBox, self, "actor_flags", "Actor Flags")
+
             if bpy.context.scene.fast64.oot.can_use_new_actor_panel() and self.actor_id != "Custom":
                 self.draw_params(actorIDBox, owner)
 
@@ -642,20 +661,23 @@ class OOTActorProperty(PropertyGroup):
                                 item.draw_props(layout_halfday, owner, i)
                             drawAddButton(layout_halfday, len(self.halfday_bits), "Actor Halfday", None, owner.name)
         elif self.menu_tab == "Actor Cutscene":
-            actorIDBox.prop(self, "use_global_actor_cs")
-            prop_split(actorIDBox, self, "actor_cs_index", "Actor CS Index")
-
-            if self.actor_cs_index > 119 and self.actor_cs_index < 127:
-                actorIDBox.label(text="The index can't be between 120 and 126!", icon="ERROR")
-
-            if self.use_global_actor_cs:
-                label_box = actorIDBox.box()
-                label_box.label(text="This should match the 'CutsceneEntry' array entry of", icon="INFO")
-                label_box.label(text="the actor cutscene you want to use. For instance with chests, ")
-                label_box.label(text="it should be the index of the entry where there's")
-                label_box.label(text="'CS_CAM_ID_GLOBAL_LONG_CHEST_OPENING'.")
+            if is_oot_features():
+                layout.label(text="This requires MM features.", icon="ERROR")
             else:
-                actor_cs_props.draw_props(actorIDBox, owner, alt_scene_props, False)
+                actorIDBox.prop(self, "use_global_actor_cs")
+                prop_split(actorIDBox, self, "actor_cs_index", "Actor CS Index")
+
+                if not self.use_global_actor_cs and self.actor_cs_index >= 120 and self.actor_cs_index <= 126:
+                    actorIDBox.label(text="The index can't be between 120 and 126!", icon="ERROR")
+
+                if self.use_global_actor_cs:
+                    label_box = actorIDBox.box()
+                    label_box.label(text="This should match the 'CutsceneEntry' array entry of", icon="INFO")
+                    label_box.label(text="the actor cutscene you want to use. For instance with chests, ")
+                    label_box.label(text="it should be the index of the entry where there's")
+                    label_box.label(text="'CS_CAM_ID_GLOBAL_LONG_CHEST_OPENING'.")
+                else:
+                    actor_cs_props.draw_props(actorIDBox, owner, alt_scene_props, False)
 
         headerProp: OOTActorHeaderProperty = self.headerSettings
         headerProp.draw_props(actorIDBox, "Actor", altRoomProp, owner.name)
@@ -695,11 +717,7 @@ class OOTTransitionActorProperty(PropertyGroup):
 
         paramBox = actorIDBox.box()
         paramBox.label(text="Actor Parameter")
-        if (
-            is_oot_features()
-            and bpy.context.scene.fast64.oot.can_use_new_actor_panel()
-            and self.actor.actor_id != "Custom"
-        ):
+        if bpy.context.scene.fast64.oot.can_use_new_actor_panel() and self.actor.actor_id != "Custom":
             paramBox.prop(self.actor, "eval_params")
             paramBox.prop(self.actor, "params", text="")
         else:

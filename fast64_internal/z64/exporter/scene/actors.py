@@ -129,7 +129,7 @@ class SceneTransitionActors:
         return SceneTransitionActors(name, entries)
 
     @staticmethod
-    def from_data(raw_data: str, not_zapd_assets: bool):
+    def from_data(raw_data: str, not_zapd_assets: bool) -> "SceneTransitionActors":
         actor_list = []
 
         if not_zapd_assets:
@@ -153,7 +153,15 @@ class SceneTransitionActors:
             trans_actor.name = "(unset)"
             trans_actor.id = params[4]
             trans_actor.pos = [hexOrDecInt(params[5]), hexOrDecInt(params[6]), hexOrDecInt(params[7])]
-            trans_actor.rot = getEvalParams(params[8]) if "DEG_TO_BINANG" in params[8] else params[8]
+
+            rot_y = getEvalParams(params[8]) if "DEG_TO_BINANG" in params[8] else params[8]
+            if game_data.z64.is_mm():
+                rotY_int = int(rot_y, base=0)
+                rot_y = f"0x{(rotY_int >> 7) & 0x1FF:04X}"
+                trans_actor.cs_index = rotY_int & 0x7F
+
+            trans_actor.rot = rot_y
+
             trans_actor.params = params[9]
             trans_actor.roomFrom = hexOrDecInt(params[0])
             trans_actor.roomTo = hexOrDecInt(params[2])
@@ -213,7 +221,7 @@ class SceneEntranceActors:
         for obj in actorObjList:
             entranceProp = obj.ootEntranceProperty
             actorProp: OOTActorProperty = entranceProp.actor
-            actor_id: str = actorProp.actor_id
+            actor_id: str = "ACTOR_PLAYER" if not entranceProp.customActor else actorProp.actor_id_custom
             if Utility.isCurrentHeaderValid(actorProp.headerSettings, headerIndex) and actor_id != "None":
                 pos, rot, _, _ = Utility.getConvertedTransform(transform, sceneObj, obj, True)
                 entranceActor = EntranceActor()
@@ -224,14 +232,18 @@ class SceneEntranceActors:
                     else "Custom Actor"
                 )
 
-                entranceActor.id = "ACTOR_PLAYER" if not entranceProp.customActor else actorProp.actor_id_custom
+                entranceActor.id = actor_id
                 entranceActor.pos = pos
 
                 if is_oot_features():
                     entranceActor.rot = ", ".join(f"DEG_TO_BINANG({(r * (180 / 0x8000)):.3f})" for r in rot)
                 else:
+                    use_macros = bpy.context.scene.fast64.oot.useDecompFeatures
+
                     # MM seems to use degrees directly
-                    entranceActor.rot = ", ".join(f"SPAWN_ROT_FLAGS({round(r * (180 / 0x8000))}, 0x00)" for r in rot)
+                    rot = [f"SPAWN_ROT_FLAGS({round(r * (180 / 0x8000))}, 0x00)" for r in rot]
+                    rot[1] = rot[1].replace("0x00", "0x7F")
+                    entranceActor.rot = ", ".join(rot)
 
                 # force custom params for MM (temp solution until the xml is documented properly)
                 if bpy.context.scene.fast64.oot.can_use_new_actor_panel() and not entranceProp.customActor:

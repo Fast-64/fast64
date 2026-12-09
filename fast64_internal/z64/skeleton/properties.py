@@ -105,9 +105,18 @@ class OOTSkeletonExportSettings(PropertyGroup):
                 if self.flipbookUses2DArray:
                     box = layout.box().column()
                     prop_split(box, self, "flipbookArrayIndex2D", "Flipbook Index")
-            elif self.mode == "Adult Link" or self.mode == "Child Link":
-                layout.label(text="Requires enabling NON_MATCHING in Makefile.", icon="ERROR")
-                layout.label(text="Preserve all bone deform toggles if modifying an imported skeleton.", icon="ERROR")
+            elif game_data.z64.is_oot():
+                if self.mode == "Adult Link" or self.mode == "Child Link":
+                    layout.label(text="Requires enabling NON_MATCHING in Makefile.", icon="ERROR")
+                    layout.label(
+                        text="Preserve all bone deform toggles if modifying an imported skeleton.", icon="ERROR"
+                    )
+            elif game_data.z64.is_mm():
+                if self.mode.endswith(" Link"):
+                    layout.box().column().label(
+                        text="Exporting Link skeletons for MM is currently not well supported.",
+                        icon="ERROR",
+                    )
 
 
 class OOTSkeletonImportSettings(PropertyGroup):
@@ -172,6 +181,12 @@ class OOTSkeletonImportSettings(PropertyGroup):
                     )
             else:
                 layout.prop(self, "applyRestPose")
+            if game_data.z64.is_mm():
+                if self.mode == "Human Link":
+                    layout.box().column().label(
+                        text="Human Link can currently not be imported.",
+                        icon="ERROR",
+                    )
 
 
 oot_skeleton_classes = (

@@ -93,6 +93,7 @@ class OOT_AddScene(Operator):
         entranceObj.ootEmptyType = "Entrance"
         entranceObj.name = "Entrance"
         entranceObj.ootEntranceProperty.actor.params = "0x0FFF"
+        entranceObj.ootEntranceProperty.actor.params_custom = "0x0FFF"
         parentObject(planeObj, entranceObj)
 
         location += Vector([0, 0, 10])
@@ -411,5 +412,6 @@ class Z64_AddActorCutscenes(Operator):
             new_entry.hud_visibility = enum_hud_visibility[data[6]][0]
             new_entry.end_cam = enum_end_cam[data[7]][0]
             new_entry.letterbox_size = data[8]
+            context.scene.fast64.oot.global_actor_cs_count += 1
 
         return {"FINISHED"}

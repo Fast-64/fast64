@@ -403,9 +403,14 @@ class OOTSceneHeaderProperty(PropertyGroup):
     mapLocationCustom: StringProperty(name="Skybox Lighting Custom", default="0x00")
     cameraMode: EnumProperty(name="Camera Mode", items=ootEnumCameraMode, default="0x00")
     cameraModeCustom: StringProperty(name="Camera Mode Custom", default="0x00")
+
+    # OoT
     title_card_name: StringProperty(
-        name="Title Card", default="none", description="Segment name of the title card to use"
+        name="Title Card Segment", default="none", description="Segment name of the title card to use"
     )
+
+    # MM
+    title_card_id: StringProperty(name="Title Card ID", default="0", description="Text ID of the title card to use")
 
     ## SCENE_CMD_SET_REGION_VISITED (MM exclusive)
     set_region_visited: BoolProperty(
@@ -513,7 +518,9 @@ class OOTSceneHeaderProperty(PropertyGroup):
 
             if headerIndex is None or headerIndex == 0:
                 self.sceneTableEntry.draw_props(general)
-                prop_split(general, self, "title_card_name", "Title Card")
+
+                prop_split(general, self, "title_card_name" if is_oot_features() else "title_card_id", "Title Card")
+
                 if bpy.context.scene.ootSceneExportSettings.customExport:
                     general.label(text="Custom Export Path enabled, title card will be ignored.", icon="INFO")
 
@@ -632,7 +639,8 @@ class OOTSceneHeaderProperty(PropertyGroup):
             if headerIndex is not None:
                 layout.prop(self, "reuse_anim_mat", text="Use Existing Material Anim.")
 
-            if "mat_anim" not in obj.ootSceneHeader.sceneTableEntry.drawConfig:
+            draw_cfg = obj.ootSceneHeader.sceneTableEntry.drawConfig
+            if draw_cfg != "Custom" and "mat_anim" not in draw_cfg:
                 wrong_box = layout.box().column()
                 wrong_box.label(text="Wrong Draw Config", icon="ERROR")
 
@@ -654,13 +662,6 @@ class OOTSceneHeaderProperty(PropertyGroup):
                 self.animated_material.draw_props(layout, obj, None, headerIndex)
 
 
-def update_cutscene_index(self: "OOTAlternateSceneHeaderProperty", context: Context):
-    if self.currentCutsceneIndex < game_data.z64.cs_index_start:
-        self.currentCutsceneIndex = game_data.z64.cs_index_start
-
-    onHeaderMenuTabChange(self, context)
-
-
 class OOTAlternateSceneHeaderProperty(PropertyGroup):
     childNightHeader: PointerProperty(name="Child Night Header", type=OOTSceneHeaderProperty)
     adultDayHeader: PointerProperty(name="Adult Day Header", type=OOTSceneHeaderProperty)
@@ -668,7 +669,26 @@ class OOTAlternateSceneHeaderProperty(PropertyGroup):
     cutsceneHeaders: CollectionProperty(type=OOTSceneHeaderProperty)
 
     headerMenuTab: EnumProperty(name="Header Menu", items=ootEnumHeaderMenu, update=onHeaderMenuTabChange)
-    currentCutsceneIndex: IntProperty(default=game_data.z64.cs_index_start, update=update_cutscene_index)
+    currentCutsceneIndex: IntProperty(
+        default=1,
+        get=lambda self: self.get_cs_index(),
+        set=lambda self, value: self.set_cs_index(value),
+        update=onHeaderMenuTabChange,
+    )
+
+    internal_cs_index: IntProperty()
+
+    def get_cs_index(self):
+        if self.internal_cs_index < game_data.z64.cs_index_start:
+            return game_data.z64.cs_index_start
+
+        return self.internal_cs_index
+
+    def set_cs_index(self, value: int):
+        if value < game_data.z64.cs_index_start:
+            value = game_data.z64.cs_index_start
+
+        self.internal_cs_index = value
 
     def draw_props(self, layout: UILayout, obj: Object):
         headerSetup = layout.column()

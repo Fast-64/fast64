@@ -1,3 +1,5 @@
+import bpy
+
 from dataclasses import dataclass
 from bpy.types import Object
 from mathutils import Matrix
@@ -77,40 +79,52 @@ class SceneActorCutscene:
 
     @staticmethod
     def get_entries(name: str, scene_obj: Object, transform: Matrix, header_index: int, empty_type: str, start: int):
+        is_actor = empty_type == "Actor"
         entries: list[ActorCutscene] = []
-        obj_list = getObjectList(scene_obj.children_recursive, "EMPTY", empty_type)
+        iter_list = scene_obj.children_recursive if is_actor else list(bpy.data.objects)
+        obj_list = getObjectList(iter_list, "EMPTY", empty_type)
         processed = []
         i = 0
 
         for obj in obj_list:
+            assert obj.ootEmptyType == empty_type
             actor_prop: OOTActorProperty = obj.ootActorProperty
 
-            if empty_type == "Actor":
+            # ignore objects from the non-duplicated scene object
+            if not is_actor and obj.parent is not None and obj.parent != scene_obj:
+                continue
+
+            if is_actor:
                 header_settings = actor_prop.headerSettings
             else:
                 header_settings = obj.z64_actor_cs_property.header_settings
 
             for i, item in enumerate(obj.z64_actor_cs_property.entries, start):
-                if Utility.isCurrentHeaderValid(header_settings, header_index) and not actor_prop.use_global_actor_cs:
-                    index = actor_prop.actor_cs_index if actor_prop.use_global_actor_cs else i
+                if is_actor and actor_prop.use_global_actor_cs:
+                    continue
+
+                if Utility.isCurrentHeaderValid(header_settings, header_index):
+                    index = actor_prop.actor_cs_index if is_actor and actor_prop.use_global_actor_cs else i
                     new_entry = ActorCutscene(scene_obj, transform, item, name, index, obj)
+
+                    # validate actor cs index
+                    if is_actor and not actor_prop.use_global_actor_cs:
+                        if actor_prop.actor_cs_index >= 120 and actor_prop.actor_cs_index <= 126:
+                            raise PluginError(f"ERROR: invalid actor cutscene index ({actor_prop.actor_cs_index})")
+
+                        if actor_prop.actor_cs_index == 127:
+                            raise PluginError("ERROR: actor cutscene index is 127 (none)")
 
                     if new_entry.cs_cam_id not in {"Custom", "Camera", "CS_CAM_ID_NONE"}:
                         if new_entry.cs_cam_id not in processed:
                             entries.append(new_entry)
                             processed.append(new_entry.cs_cam_id)
                         else:
-                            raise PluginError(f"ERROR: reapeated actor cutscene camera id {repr(new_entry.cs_cam_id)}")
+                            raise PluginError(f"ERROR: repeated actor cutscene camera id {repr(new_entry.cs_cam_id)}")
+                    else:
+                        entries.append(new_entry)
 
             start += i
-
-        # validate actor cs index
-        if empty_type == "Actor":
-            for obj in obj_list:
-                index = actor_prop.actor_cs_index
-
-                if index > i and index < 127:
-                    raise PluginError(f"ERROR: actor cutscene index out of bounds! ({index} for a total of {i + 1})")
 
         return entries
 
@@ -126,7 +140,7 @@ class SceneActorCutscene:
                 if entry.cam_info.camIndex not in known_camera_indices:
                     known_camera_indices.append(entry.cam_info.camIndex)
                 else:
-                    raise PluginError(f"ERROR: reapeated actor cutscene camera index! ({entry.cam_info.camIndex})")
+                    raise PluginError(f"ERROR: repeated actor cutscene camera index! ({entry.cam_info.camIndex})")
 
         return SceneActorCutscene(name, f"{name}CameraInfo", f"{name}CameraData", header_index, entries)
 

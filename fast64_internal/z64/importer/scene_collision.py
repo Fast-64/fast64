@@ -41,8 +41,9 @@ def parseCrawlSpaceData(
     return curveObj
 
 
-def parseCamDataList(sceneObj: bpy.types.Object, camDataListName: str, sceneData: str):
-    camMatchData = getDataMatch(sceneData, camDataListName, ["CamData", "BgCamInfo"], "camera data list", strip=True)
+def parseCamDataList(sceneObj: bpy.types.Object, camDataListName: str, sceneData: str, is_actor_cs: bool = False):
+    type_names = "ActorCsCamInfo" if is_actor_cs else ["CamData", "BgCamInfo"]
+    camMatchData = getDataMatch(sceneData, camDataListName, type_names, "camera data list", strip=True)
     camDataList = [value.replace("{", "").strip() for value in camMatchData.split("},") if value.strip() != ""]
 
     # orderIndex used for naming cameras in alphabetical order
@@ -51,28 +52,39 @@ def parseCamDataList(sceneObj: bpy.types.Object, camDataListName: str, sceneData
         setting, count, posDataName = [value.strip() for value in camEntry.split(",") if value.strip() != ""]
         index = None
 
-        objName = f"{sceneObj.name}_camPos_{format(orderIndex, '03')}"
+        objName = (
+            f"{sceneObj.name}_ActorCsCam_{format(orderIndex, '03')}"
+            if is_actor_cs
+            else f"{sceneObj.name}_camPos_{format(orderIndex, '03')}"
+        )
 
         if posDataName != "NULL" and posDataName != "0":
             index = hexOrDecInt(posDataName[posDataName.index("[") + 1 : -1])
             posDataName = posDataName[1 : posDataName.index("[")]  # remove '&' and '[n]'
 
-        if setting == "CAM_SET_CRAWLSPACE" or setting == "0x001E":
+        if not is_actor_cs and setting == "CAM_SET_CRAWLSPACE" or setting == "0x001E":
             obj = parseCrawlSpaceData(setting, sceneData, posDataName, index, hexOrDecInt(count), objName, orderIndex)
         else:
-            obj = parseCamPosData(setting, sceneData, posDataName, index, objName, orderIndex)
+            obj = parseCamPosData(setting, sceneData, posDataName, index, objName, orderIndex, is_actor_cs)
 
         parentObject(sceneObj, obj)
         orderIndex += 1
 
 
-def parseCamPosData(setting: str, sceneData: str, posDataName: str, index: int, objName: str, orderIndex: str):
+def parseCamPosData(
+    setting: str, sceneData: str, posDataName: str, index: int, objName: str, orderIndex: str, is_actor_cs: bool
+):
     camera = bpy.data.cameras.new("Camera")
     camObj = bpy.data.objects.new(objName, camera)
     bpy.context.scene.collection.objects.link(camObj)
     camProp = camObj.ootCameraPositionProperty
     setCustomProperty(camProp, "camSType", setting, game_data.z64.get_enum("camera_setting_type"))
-    camProp.hasPositionData = posDataName != "NULL" and posDataName != "0"
+
+    if is_actor_cs:
+        camProp.is_actor_cs_cam = camProp.hasPositionData = True
+    else:
+        camProp.hasPositionData = posDataName != "NULL" and posDataName != "0"
+
     camProp.index = orderIndex
 
     # name is important for alphabetical ordering
@@ -116,6 +128,8 @@ def parseCamPosData(setting: str, sceneData: str, posDataName: str, index: int, 
     fovValue = int.from_bytes(fovValue.to_bytes(2, "big", signed=fovValue < 0x8000), "big", signed=True)
     if fovValue > 360:
         fovValue *= 0.01  # see CAM_DATA_SCALED() macro
+    elif fovValue == -1:
+        fovValue = 60  # TODO: set the fov value depending on each camera setting
     camObj.data.angle = math.radians(fovValue)
 
     return camObj
@@ -231,6 +245,10 @@ def parseSurfaces(surfaceList: list[str]):
         "FLOOR_TYPE_9": "0x09",
         "FLOOR_TYPE_10": "0x0A",
         "FLOOR_TYPE_11": "0x0B",
+        "FLOOR_TYPE_12": "0x0C",
+        "FLOOR_TYPE_13": "0x0D",
+        "FLOOR_TYPE_14": "0x0E",
+        "FLOOR_TYPE_15": "0x0F",
         "WALL_TYPE_0": "0x00",
         "WALL_TYPE_1": "0x01",
         "WALL_TYPE_2": "0x02",
@@ -239,13 +257,23 @@ def parseSurfaces(surfaceList: list[str]):
         "WALL_TYPE_5": "0x05",
         "WALL_TYPE_6": "0x06",
         "WALL_TYPE_7": "0x07",
+        "WALL_TYPE_8": "0x08",
+        "WALL_TYPE_9": "0x09",
+        "WALL_TYPE_10": "0x0A",
+        "WALL_TYPE_11": "0x0B",
+        "WALL_TYPE_12": "0x0C",
         "FLOOR_PROPERTY_0": "0x00",
+        "FLOOR_PROPERTY_1": "0x01",
+        "FLOOR_PROPERTY_2": "0x02",
+        "FLOOR_PROPERTY_3": "0x03",
+        "FLOOR_PROPERTY_4": "0x04",
         "FLOOR_PROPERTY_5": "0x05",
         "FLOOR_PROPERTY_6": "0x06",
         "FLOOR_PROPERTY_8": "0x08",
         "FLOOR_PROPERTY_9": "0x09",
         "FLOOR_PROPERTY_11": "0x0B",
         "FLOOR_PROPERTY_12": "0x0C",
+        "FLOOR_PROPERTY_13": "0x0D",
         "SURFACE_MATERIAL_DIRT": "0x00",
         "SURFACE_MATERIAL_SAND": "0x01",
         "SURFACE_MATERIAL_STONE": "0x02",
@@ -260,6 +288,8 @@ def parseSurfaces(surfaceList: list[str]):
         "SURFACE_MATERIAL_DIRT_SOFT": "0x0B",
         "SURFACE_MATERIAL_ICE": "0x0C",
         "SURFACE_MATERIAL_CARPET": "0x0D",
+        "SURFACE_MATERIAL_DIRT_SHALLOW": "0x03",
+        "SURFACE_MATERIAL_SNOW": "0x0E",
         "FLOOR_EFFECT_0": "0x00",
         "FLOOR_EFFECT_1": "0x01",
         "FLOOR_EFFECT_2": "0x02",

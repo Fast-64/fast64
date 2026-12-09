@@ -466,17 +466,6 @@ def gameEditorUpdate(scene: bpy.types.Scene, _context):
     game_data.update(scene.gameEditorMode)
     set_game_defaults(scene)
 
-    # reset `currentCutsceneIndex` when switching games
-    if scene.gameEditorMode in {"OOT", "MM"}:
-        for scene_obj in bpy.data.objects:
-            scene_obj.ootAlternateSceneHeaders.currentCutsceneIndex = game_data.z64.cs_index_start
-
-            if scene_obj.type == "EMPTY" and scene_obj.ootEmptyType == "Scene":
-                room_obj_list = getObjectList(scene_obj.children_recursive, "EMPTY", "Room")
-
-                for room_obj in room_obj_list:
-                    room_obj.ootAlternateRoomHeaders.currentCutsceneIndex = game_data.z64.cs_index_start
-
 
 # called on add-on enabling
 # register operators and panels here
