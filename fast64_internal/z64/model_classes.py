@@ -976,11 +976,8 @@ class OOTF3DContext(F3DContext):
         if len(vert.transforms) == 0:
             if isinstance(bufferVert.groupIndex, int):
                 groupIndex = bufferVert.groupIndex
-            elif bufferVert.groupIndex in self.limbList:
-                groupIndex = self.limbList.index(bufferVert.groupIndex)
             else:
-                # TODO: better fix for MM human link import
-                return super().getVertexTransforms(bufferVert, has_normal, has_packed_normals)
+                groupIndex = self.limbList.index(bufferVert.groupIndex)
             vert.addTransform(groupIndex, vert.position, 1.0)
 
         position = self.transformPosition(vert)
