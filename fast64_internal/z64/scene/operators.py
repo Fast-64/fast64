@@ -7,6 +7,7 @@ from bpy.utils import register_class, unregister_class
 from bpy.ops import object
 from mathutils import Matrix, Vector
 
+from ...f3d.f3d_material import DelayCheckOrAskColorManagementContextManager
 from ...game_data import game_data
 from ...utility import PluginError, ExportUtils, raisePluginError, ootGetSceneOrRoomHeader
 from ...game_data import game_data
@@ -130,7 +131,8 @@ class OOT_ImportScene(Operator):
                 object.mode_set(mode="OBJECT")
             object.select_all(action="DESELECT")
 
-            run_ops_without_view_layer_update(parseSceneFunc)
+            with DelayCheckOrAskColorManagementContextManager():
+                run_ops_without_view_layer_update(parseSceneFunc)
 
             self.report({"INFO"}, "Success!")
             return {"FINISHED"}

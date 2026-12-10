@@ -1930,8 +1930,23 @@ def get_color_input_update_callback(attr_name="", prefix=""):
     return input_update_callback
 
 
+delay_check_or_ask_color_management = False
+
+
+class DelayCheckOrAskColorManagementContextManager:
+    def __enter__(self):
+        global delay_check_or_ask_color_management
+        delay_check_or_ask_color_management = True
+
+    def __exit__(self, exc_type, exc, tb):
+        global delay_check_or_ask_color_management
+        delay_check_or_ask_color_management = False
+        check_or_ask_color_management(bpy.context)
+
+
 def update_node_values_of_material(material: Material, context):
-    check_or_ask_color_management(context)
+    if not delay_check_or_ask_color_management:
+        check_or_ask_color_management(context)
 
     update_blend_method(material, context)
     if not has_f3d_nodes(material):
