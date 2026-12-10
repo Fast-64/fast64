@@ -219,6 +219,9 @@ class OOT_ObjectProperties(bpy.types.PropertyGroup):
                 "ERROR: Upgrading on this version is deprecated. Please update to an older version and update again to this one."
             )
 
+        if bpy.context.scene.gameEditorMode not in {"OOT", "MM"}:
+            return
+
         for obj in bpy.data.objects:
             if obj.type == "EMPTY":
                 if game_data.z64.is_oot():
