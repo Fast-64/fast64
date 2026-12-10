@@ -3429,7 +3429,7 @@ class SM64_ImportProperties(PropertyGroup):
 
 class SM64_ImportPanel(SM64_Panel):
     bl_label = "SM64 Importer"
-    bl_idname = "sm64_PT_importer"
+    bl_idname = "SM64_PT_importer"
     bl_context = "objectmode"
     import_panel = True
 
