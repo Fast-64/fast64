@@ -8,7 +8,7 @@ import bpy
 import os, struct, math, enum
 from functools import lru_cache
 from pathlib import Path
-from mathutils import Vector, Euler, Matrix
+from mathutils import Vector, Euler, Matrix, Quaternion
 from dataclasses import dataclass, field
 from copy import copy
 from typing import BinaryIO, TextIO, Any
@@ -24,6 +24,7 @@ from ..utility_importer import *
 from ..utility import (
     propertyGroupGetEnums,
     yUpToZUp,
+    z_up_to_y_up_matrix,
     transform_mtx_blender_to_n64,
     PluginError,
 )
@@ -298,8 +299,8 @@ class ChannelTransform(KCS_BinProcess):
             return 4
 
 
-# swap X and Y
-transform_test = lambda: Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
+# swap Y and Z
+transform_test = lambda: Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
 
 
 @dataclass
@@ -309,28 +310,56 @@ class FieldFrame:
     value: float
     vel: float
 
+    """Blender uses Y up in anims same as in game
+    This means visually rotating Z (up) is rotating the Y axis on a bone
+    which is the same as Y (up) rotation in game
+    Location on the other hand appears to be x->Z, Y->Y, Z->X?
+    Mapping must take into account transformation of rest bones, which
+    use bpy_to_n64 @ normal blender mapping (Y up, z is negative Y)
+
+    The rest pos relative function will both transform the value to the correct
+    coordinate system, and remove the rest pos transform
+    """
+
     def rest_pos_relative(self, bone_rest_position: Matrix):
         vector_val = Vector()
-        vector_val[self.arr_index] = self.value
         if self.path == "location":
+            self.new_arr_index_loc()
+            vector_val[self.arr_index] = self.value
             new_val = bone_rest_position.inverted() @ Matrix.LocRotScale(vector_val, None, None)
+            print(vector_val, new_val.translation, self.arr_index)
             self.value = new_val.translation[self.arr_index]
-            print(self.value, self.arr_index)
             return
         if self.path == "scale":
+            self.new_arr_index_rot_scale()
+            vector_val[self.arr_index] = self.value
             new_val = bone_rest_position.inverted() @ Matrix.LocRotScale(None, None, vector_val)
             self.value = new_val.to_scale()[self.arr_index]
             return
         if self.path == "rotation_euler":
-            self.value = (yUpToZUp @ vector_val)[self.arr_index]
+            self.new_arr_index_rot_scale()
+            # TODO, rest pos invert?
+            rot = Euler()
+            rot[self.arr_index] = self.value
+            rot = rot.to_quaternion().to_matrix().to_4x4()
+            print(f"rotation cmd, value: {self.value}, new_val: {(bone_rest_position.inverted() @ rot).to_euler()[self.arr_index]}\ncmd rot: {rot.to_euler()}, rest: {bone_rest_position.to_quaternion()}\n\n")
+            self.value = (bone_rest_position.inverted() @ rot).to_euler()[self.arr_index]
             return
+
+    def new_arr_index_loc(self):
+        # X->X, Y->Z, Z->Y
+        self.arr_index = (0, 1, 2)[self.arr_index]
+
+    def new_arr_index_rot_scale(self):
+        # X->X, Y->Y, Z->Z
+        self.arr_index = (0, 1, 2)[self.arr_index]
 
 
 class FieldTransform(KCS_BinProcess):
     def __init__(self, bit_field: int, name: str, has_vel: bool = False):
-        self.x = bit_field & 4 != 0
+        self.x = bit_field & 1 != 0
         self.y = bit_field & 2 != 0
-        self.z = bit_field & 1 != 0
+        self.z = bit_field & 4 != 0
         # separate these so I can transform them separately
         self.vel_x = 0
         self.vel_y = 0
@@ -354,16 +383,6 @@ class FieldTransform(KCS_BinProcess):
     def fields(self):
         return self.x, self.y, self.z
 
-    @property
-    def z_up_fields(self):
-        return self.x, self.z, self.y
-
-    def vel_z_up_fields(self, scale):
-        if self.name == "location":
-            return Vector((self.vel_x, self.vel_z, self.vel_y)) * (1 / scale)
-        else:
-            return self.vel_x, self.vel_z, self.vel_y
-
     def vel_fields(self, scale):
         if self.name == "location":
             return Vector((self.vel_x, self.vel_y, self.vel_z)) * (1 / scale)
@@ -374,14 +393,14 @@ class FieldTransform(KCS_BinProcess):
         if self.name == "location":
             return Vector(self.fields) * (1 / scale)
         elif self.name == "rotation_euler":
-            return Vector(self.fields)
+            return self.fields
         else:
             return self.fields
 
     def transform_fields(self, scale: float):
         return [
-            FieldFrame(self.name, i, field, vel)
-            for i, (field, use, vel) in enumerate(zip(self.bpy_fields(scale), self.fields, self.vel_fields(scale)))
+            FieldFrame(self.name, index, value, vel)
+            for index, (value, use, vel) in enumerate(zip(self.bpy_fields(scale), self.fields, self.vel_fields(scale)))
             if self.exists(use)
         ]
 
@@ -524,10 +543,15 @@ class BpyAnim:
 
     def __init__(self, root: bpy.types.Object, scale: float):
         self.root = root
-        self.scale = scale
+        self.scale = scale # scale is an equivalent to num_frames
 
-    def add_keyframe(self, fcurve: bpy.types.FCurve, frame: int, value: float, handles: str = "VECTOR"):
-        keyframe = fcurve.keyframe_points.insert(frame, value)
+    def add_keyframe(self, fcurve: bpy.types.FCurve, frame: int, value: float, handles: str = "VECTOR", epsilon: float = 0.0):
+        # for some reason using the function isn't letting me use float frame values
+        if epsilon:
+            keyframe = fcurve.keyframe_points.insert(frame + 1, value)
+            keyframe.co = [frame + epsilon, value]
+        else:
+            keyframe = fcurve.keyframe_points.insert(frame, value)
         keyframe.handle_left_type = handles
         keyframe.handle_right_type = handles
         return keyframe
@@ -585,8 +609,10 @@ class BpyAnim:
             # print(cmd, "not processing anim at this moment")
             return cur_frame
 
+        print(cmd)
+
         # FieldFrame for all the values the transform sets
-        animated_fields = (field for transform in cmd.transforms for field in transform.transform_fields(self.scale))
+        animated_fields = [field for transform in cmd.transforms for field in transform.transform_fields(self.scale)]
 
         for field_frame in animated_fields:
             # adjust vals to rest pos relative
@@ -599,8 +625,14 @@ class BpyAnim:
                 else:
                     last_keyframe = self.add_keyframe(fcurve, cur_frame, 0, handles="FREE")
                 # set prev interpolation to bezier
-                last_keyframe.interpolation = "BEZIER"
-                next_keyframe = self.add_keyframe(fcurve, cur_frame + cmd.scale, field_frame.value, handles="FREE")
+                # a zero scale lerp is basically used to loop, in which case we need to edit it to have really small length and be constant
+                if cmd.scale == 0 and len(fcurve.keyframe_points) > 1:
+                    epsilon = 0.01
+                    last_keyframe.interpolation = "CONSTANT"
+                else:
+                    epsilon = 0
+                    last_keyframe.interpolation = "BEZIER"
+                next_keyframe = self.add_keyframe(fcurve, cur_frame + cmd.scale, field_frame.value, handles="FREE", epsilon = epsilon)
                 next_keyframe.handle_left = self.convert_hermite_spline(cmd, field_frame, last_keyframe, cur_frame)
             # these would all be set cmds
             else:
@@ -633,25 +665,34 @@ class BpyAnim:
             bpy.ops.object.mode_set(mode="EDIT", toggle=False)
             bone = self.root.data.edit_bones[bone_index]
             mat = bone.matrix
-            # while bone.parent is not None:
-            #     mat = bone.parent.matrix.inverted() @ mat
-            #     bone = bone.parent
+            # kirby animations are relative to the individual bones transform in each layout
+            # meanwhile blender is relative to the bones rest pos
+            # also convert the blender edit bone to be Y up for pose bone
+            if bone.parent:
+                mat = bone.parent.matrix.inverted() @ mat
+            else:
+                mat = yUpToZUp.inverted() @ mat
             bpy.ops.object.mode_set(mode="OBJECT", toggle=False)
-            return transform_mtx_blender_to_n64() @ mat
+            return mat
+            # print(z_up_to_y_up_matrix.to_euler(), z_up_to_y_up_matrix.inverted().to_euler())
+            # return mat @ z_up_to_y_up_matrix
 
         # anim_scripts in order should map to the armature bones
         for bone_index, bone_offset in enumerate(anim_block.anim_offsets):
             pose_bone = self.root.pose.bones[bone_index]
+            # reset bone so it doesn't carry over from prev anim
+            # why is this needed??
+            pose_bone.location = Vector()
+            pose_bone.rotation_euler = Vector()
+            pose_bone.scale = Vector((1,1,1))
             script = anim_block.anim_scripts.get(bone_offset, None)
             if not script:
                 continue
             cur_frame = 1
 
-            # blender anims are rest pos relative, so the transform must account for that
-            # keep in mind that pose bones are Y up!! (why)
             bone_rest_position = get_rest_pos(bone_index)
 
-            print(f"bone start: {bone_index} rest pos {bone_rest_position}")
+            print(f"bone start: {bone_index} rest pos \n{bone_rest_position}, \nloc {bone_rest_position.translation}, rot {bone_rest_position.to_euler()}\n")
 
             for cmd in script.cmds:
                 cur_frame = self.parse_cmd(anim_data.action, pose_bone, bone_rest_position, cmd, cur_frame)

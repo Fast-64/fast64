@@ -929,8 +929,13 @@ def add_bone_with_transform(root, scale, cur_transform: Matrix, name: str, paren
     edit_bone = root.data.edit_bones.new(name)
     # give it a non zero length
     location = cur_transform.to_translation() * (1 / scale)
+    unit_vec = Vector((0, 0, 0.1))
+    unit_rot = cur_transform.to_euler()
+    unit_vec.rotate(unit_rot)
+    print(f"unit_loc: {location}, unit_rot: {unit_rot}")
     edit_bone.head = location
-    edit_bone.tail = location + Vector((0, 0, 0.1))
+    edit_bone.matrix = Matrix.LocRotScale(location, unit_rot, Vector([1,1,1]))
+    edit_bone.length = 0.1
     # this is just visual to make the bones the same size, bones aren't actually bendy
     edit_bone.bbone_x = 0.01
     edit_bone.bbone_z = 0.01
