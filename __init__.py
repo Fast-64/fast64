@@ -21,6 +21,8 @@ from .fast64_internal.sm64.settings.properties import SM64_Properties
 from .fast64_internal.sm64.sm64_geolayout_bone import SM64_BoneProperties
 from .fast64_internal.sm64.sm64_objects import SM64_ObjectProperties
 
+from .fast64_internal.kcs import kcs_register, kcs_unregister
+
 from .fast64_internal.z64 import OOT_Properties, oot_register, oot_unregister, z64_register_on_enable
 from .fast64_internal.z64.constants import oot_world_defaults
 from .fast64_internal.z64.props_panel_main import OOT_ObjectProperties
@@ -84,6 +86,7 @@ gameEditorEnum = (
     ("MM", "MM", "Majora's Mask", 4),
     ("MK64", "MK64", "Mario Kart 64", 3),
     ("Homebrew", "Homebrew", "Homebrew", 2),
+    ("KCS", "KCS", "Kirby Crystal Shards", 5),
 )
 
 
@@ -448,7 +451,7 @@ def set_game_defaults(scene: bpy.types.Scene, set_ucode=True):
     elif scene.gameEditorMode == "MK64":
         f3d_type = "F3DEX"
         world_defaults = mk64_world_defaults
-    elif scene.gameEditorMode in {"OOT", "MM"}:
+    elif scene.gameEditorMode in {"OOT", "MM", "KCS"}:
         f3d_type = "F3DEX2/LX2"
         world_defaults = oot_world_defaults
     elif scene.gameEditorMode == "MK64":
@@ -494,6 +497,7 @@ def register():
     bsdf_conv_register()
     sm64_register(True)
     oot_register(True)
+    kcs_register(True)
     mk64_register(True)
 
     gltf_extension_register()
@@ -572,6 +576,7 @@ def unregister():
     mk64_unregister(True)
     oot_unregister(True)
     sm64_unregister(True)
+    kcs_unregister(True)
     bsdf_conv_unregister()
     mat_unregister()
     utility_anim_unregister()

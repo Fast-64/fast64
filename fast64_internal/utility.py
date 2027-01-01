@@ -419,6 +419,15 @@ def propertyGroupEquals(oldProp, newProp):
     return equivalent
 
 
+def propertyGroupGetEnums(prop, enum):
+    """Take a blender property, its enumprop name, and then return a list of the allowed enums"""
+    enumProp = prop.bl_rna.properties.get(enum)
+    if enumProp:
+        if type(enumProp) != bpy.types.EnumProperty:
+            return []
+        return [item.identifier for item in enumProp.enum_items]
+
+
 def writeCData(data, headerPath, sourcePath):
     sourceFile = open(sourcePath, "w", newline="\n", encoding="utf-8")
     sourceFile.write(data.source)
@@ -976,13 +985,20 @@ def apply_objects_modifiers_and_transformations(allObjs: Iterable[bpy.types.Obje
     for selectedObj in allObjs:
         selectSingleObject(selectedObj)
 
-        bpy.ops.object.transform_apply(location=False, rotation=True, scale=True, properties=False)
+        # cameras have no data to transform
+        if selectedObj.type == "CAMERA":
+            continue
+        # 2D curves can only have scale applied
+        if selectedObj.type == "CURVE":
+            bpy.ops.object.transform_apply(location=False, rotation=False, scale=True, properties=False)
+        else:
+            bpy.ops.object.transform_apply(location=False, rotation=True, scale=True, properties=False)
 
 
-def duplicateHierarchy(obj, ignoreAttr, includeEmpties, areaIndex):
+def duplicateHierarchy(obj, ignoreAttr, includeEmpties, areaIndex, include_curves=False, include_cameras=False):
     # Duplicate objects to apply scale / modifiers / linked data
     deselectAllObjects()
-    selectMeshChildrenOnly(obj, None, includeEmpties, areaIndex)
+    selectMeshChildrenOnly(obj, None, includeEmpties, areaIndex, include_curves, include_cameras)
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
     bpy.ops.object.duplicate()
@@ -1042,21 +1058,23 @@ def checkSM64EmptyUsesGeoLayout(obj):
     return obj.sm64_obj_type in enumSM64EmptyWithGeolayout or checkIsSM64InlineGeoLayout(obj)
 
 
-def selectMeshChildrenOnly(obj, ignoreAttr, includeEmpties, areaIndex):
+def selectMeshChildrenOnly(obj, ignoreAttr, includeEmpties, areaIndex, include_curves=False, include_cameras=False):
     checkArea = areaIndex is not None and obj.type == "EMPTY"
     if checkArea and obj.sm64_obj_type == "Area Root" and obj.areaIndex != areaIndex:
         return
     ignoreObj = ignoreAttr is not None and getattr(obj, ignoreAttr)
     isMesh = obj.type == "MESH"
     isEmpty = obj.type == "EMPTY" and includeEmpties and checkSM64EmptyUsesGeoLayout(obj)
-    if (isMesh or isEmpty) and not ignoreObj:
+    is_curve = obj.type == "CURVE" and include_curves
+    is_camera = obj.type == "CAMERA" and include_cameras
+    if (isMesh or isEmpty or is_curve or is_camera) and not ignoreObj:
         obj.select_set(True)
         obj.original_name = obj.name
     for child in obj.children:
         if checkArea and obj.sm64_obj_type == "Level Root":
             if not (child.type == "EMPTY" and child.sm64_obj_type == "Area Root"):
                 continue
-        selectMeshChildrenOnly(child, ignoreAttr, includeEmpties, areaIndex)
+        selectMeshChildrenOnly(child, ignoreAttr, includeEmpties, areaIndex, include_curves, include_cameras)
 
 
 def cleanupDuplicatedObjects(selected_objects):
@@ -1769,7 +1787,7 @@ def rotate_quat_n64_to_blender(rotation: mathutils.Quaternion):
 
 
 # this will take a blender property, its enumprop name, and then return a list of the allowed enums
-def GetEnums(prop, enum):
+def get_enums_from_prop(prop, enum):
     enumProp = prop.bl_rna.properties.get(enum)
     if enumProp:
         return [item.identifier for item in enumProp.enum_items]

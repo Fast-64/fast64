@@ -161,6 +161,13 @@ class BinProcess:
         else:
             return args
 
+    def unpack_struct(self, bin_file: BinaryIO, data_start: int, struct_dict: dict):
+        """unpack type repeated for an entire struct"""
+        struct_data = []
+        for offset, (type_string, length) in struct_dict.items():
+            struct_data.append(self.unpack_type(bin_file, data_start + offset, type_string, make_str=False))
+        return struct_data
+
     def seg2phys(self, ptr: int) -> int:
         """Convert segmented address to physical address using dictionary of loaded banks"""
         if (seg_num := ptr >> 24) != 0:
@@ -415,7 +422,7 @@ class DataParser(BinProcess):
                 continue
             cur_macro = Macro(cmd_name, cmd_args)
             func = getattr(self, cur_macro.cmd, None)
-            print(cur_macro, hex(parser.head), cmd_len)
+            # print(cur_macro, hex(parser.head), cmd_len)
             if not func:
                 raise Exception(f"Macro {cur_macro} not found in parser function")
             try:
