@@ -995,10 +995,10 @@ def apply_objects_modifiers_and_transformations(allObjs: Iterable[bpy.types.Obje
             bpy.ops.object.transform_apply(location=False, rotation=True, scale=True, properties=False)
 
 
-def duplicateHierarchy(obj, ignoreAttr, includeEmpties, areaIndex, include_curves=0, include_cameras=0):
+def duplicateHierarchy(obj, ignoreAttr, includeEmpties, areaIndex, include_curves=False, include_cameras=False):
     # Duplicate objects to apply scale / modifiers / linked data
     deselectAllObjects()
-    selectMeshChildrenOnly(obj, None, includeEmpties, areaIndex)
+    selectMeshChildrenOnly(obj, None, includeEmpties, areaIndex, include_curves, include_cameras)
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
     bpy.ops.object.duplicate()
@@ -1058,14 +1058,16 @@ def checkSM64EmptyUsesGeoLayout(obj):
     return obj.sm64_obj_type in enumSM64EmptyWithGeolayout or checkIsSM64InlineGeoLayout(obj)
 
 
-def selectMeshChildrenOnly(obj, ignoreAttr, includeEmpties, areaIndex):
+def selectMeshChildrenOnly(obj, ignoreAttr, includeEmpties, areaIndex, include_curves=False, include_cameras=False):
     checkArea = areaIndex is not None and obj.type == "EMPTY"
     if checkArea and obj.sm64_obj_type == "Area Root" and obj.areaIndex != areaIndex:
         return
     ignoreObj = ignoreAttr is not None and getattr(obj, ignoreAttr)
     isMesh = obj.type == "MESH"
     isEmpty = obj.type == "EMPTY" and includeEmpties and checkSM64EmptyUsesGeoLayout(obj)
-    if (isMesh or isEmpty) and not ignoreObj:
+    is_curve = obj.type == "CURVE" and include_curves
+    is_camera = obj.type == "CAMERA" and include_cameras
+    if (isMesh or isEmpty or is_curve or is_camera) and not ignoreObj:
         obj.select_set(True)
         obj.original_name = obj.name
     for child in obj.children:

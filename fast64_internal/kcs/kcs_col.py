@@ -279,7 +279,9 @@ class BpyCollision:
     def init_kcs_col_from_bpy(self, scale: float):
         kcs_level = KCS_Level()
         # create duplicate objects to work on
-        tempObj, kcs_level.allObjs = duplicateHierarchy(self.rt, None, True, 0, include_curves=1, include_cameras=1)
+        tempObj, kcs_level.allObjs = duplicateHierarchy(
+            self.rt, None, True, 0, include_curves=True, include_cameras=True
+        )
         # make root location 0 so that area is centered on root
         root_transform = (transform_mtx_blender_to_n64() @ tempObj.matrix_local) * scale
 
@@ -476,7 +478,7 @@ class BpyCollision:
 
 
 # The entire export, says level but could be a full misc block or just a collision block
-class KCS_Level(BinWrite):
+class KCS_Level(KCS_BinWrite):
     def __init__(self):
         self.ptrManager = PointerManager()
         self.symbol_init()
@@ -681,6 +683,7 @@ class KCS_Level(BinWrite):
             return len(seq) - 1
 
         self.node_distances.append(9999.0)
+        print(self.node_data)
         for node in self.node_data:
             for j, other in enumerate(self.node_data):
                 if other is node:
@@ -775,6 +778,7 @@ class KCS_Level(BinWrite):
         for node in self.node_data:
             [aggr.append(dat) for aggr, dat in zip(node_c_data, node.to_c())]
         # add in traversal data
+        print(self.node_traversals)
         self.write_arr(
             traversal_data,
             "u8",
@@ -810,7 +814,7 @@ class KCS_Level(BinWrite):
 
 
 # One mesh from bpy point of view
-class KCS_Mesh(BinWrite):
+class KCS_Mesh(KCS_BinWrite):
     def __init__(self, obj: bpy.types.Object):
         self.symbol_init()
         self.mesh = obj
@@ -861,7 +865,7 @@ class KCS_Mesh(BinWrite):
 
 # One triangle
 @dataclass
-class KCS_Triangle(BinWrite):
+class KCS_Triangle(KCS_BinWrite):
     vertices: tuple[int] = (0, 1, 2)  # indices into vert array
     norm_type: int = 4
     col_type: int = 9
@@ -934,7 +938,7 @@ class KCS_Cell:
 
 
 # One node from bpy point of view
-class KCS_Node(BinWrite):
+class KCS_Node(KCS_BinWrite):
     def __init__(self, path_obj: bpy.types.Object, transform: Matrix, scale: float):
         self.symbol_init()
         self.node = path_obj.data.KCS_node

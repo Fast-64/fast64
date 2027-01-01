@@ -726,7 +726,7 @@ class KCS_GFXList(GfxList, KCS_BinWrite):
         super().__init__(name, tag, DLFormat)
         self.symbol_init()
 
-    def to_c_static(self):
+    def to_c_static(self, f3d, name_override: Optional[str] = None):
         # set symbol if obj is a ptr target
         self.ptr_obj(self, None, f"{self.name}")
         data = f"Gfx {self.name}[] = {{\n"
@@ -741,7 +741,7 @@ class KCS_GFXList(GfxList, KCS_BinWrite):
 # population of the classes will be done by BpyGeo or GeoBinary
 class KCS_fModel(FModel, KCS_BinWrite):
     def __init__(self, rt: bpy.types.Object, write_tex_to_png: bool, name="Kirby"):
-        super().__init__("F3DEX2/LX2", False, name, DLFormat.Static, GfxMatWriteMethod.WriteAll)
+        super().__init__(name, DLFormat.Static, GfxMatWriteMethod.WriteAll)
         self.rt = rt
         self.gfxFormatter = GfxFormatter(None, 2, None)
         self.ptrManager = PointerManager()
@@ -782,7 +782,7 @@ class KCS_fModel(FModel, KCS_BinWrite):
             ly.index = j
             if not ly.ptr:
                 continue
-            ly.entry = EntryPoint(ly.ptr, j)
+            ly.entry = KCS_EntryPoint(ly.ptr, j)
             ly.ptr = ly.add_target(ly.entry, cast="struct EntryPoint *")
 
         # bleed data
@@ -847,10 +847,9 @@ class KCS_fMesh(FMesh, KCS_BinWrite):
         self.triangleGroups: list["FTriGroup"] = []
         # VtxList
         self.cullVertexList = None
-        # dict of (override Material, specified Material to override,
-        # overrideType, draw layer) : GfxList
-        self.drawMatOverrides = {}
+        self.draw_overrides: list[GfxList] = []
         self.DLFormat = dlFormat
+        self.drawLayer = 0
 
         # Used to avoid consecutive calls to the same material if unnecessary
         self.currentFMaterial = None
@@ -934,7 +933,7 @@ def add_bone_with_transform(root, scale, cur_transform: Matrix, name: str, paren
     unit_vec.rotate(unit_rot)
     print(f"unit_loc: {location}, unit_rot: {unit_rot}")
     edit_bone.head = location
-    edit_bone.matrix = Matrix.LocRotScale(location, unit_rot, Vector([1,1,1]))
+    edit_bone.matrix = Matrix.LocRotScale(location, unit_rot, Vector([1, 1, 1]))
     edit_bone.length = 0.1
     # this is just visual to make the bones the same size, bones aren't actually bendy
     edit_bone.bbone_x = 0.01
@@ -943,12 +942,6 @@ def add_bone_with_transform(root, scale, cur_transform: Matrix, name: str, paren
         parent = root.data.edit_bones.get(parent_bone)
         edit_bone.parent = parent
         edit_bone.use_relative_parent = True
-        # if the bone has zero length it will delete itself, so
-        # don't connect that and keep the old tail location
-        # if parent.head != edit_bone.head:
-        #     parent.tail = edit_bone.head
-        #     edit_bone.use_connect = True
-        # print(f"name: {name}, cur_transform {location} \n\t bone head: {edit_bone.head}, bone tail: {edit_bone.tail} \n\t parenthead:{parent.head}     p  tail:{parent.tail}")
     bpy.ops.object.mode_set(mode="OBJECT", toggle=False)
     root.pose.bones[name].rotation_mode = "XYZ"
 

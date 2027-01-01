@@ -170,7 +170,7 @@ class KCS_BinProcess(BinProcess):
 
 # this class writes bin data out from within the class
 # taken from level splitting tools, staged to be rewritten for blender specifically
-class KCS_BinWrite:
+class KCS_BinWrite(BinWrite):
     def symbol_init(self):
         if not hasattr(self, "ptrManager"):
             self.ptrManager = PointerManager()

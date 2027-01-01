@@ -326,8 +326,10 @@ class FieldFrame:
         if self.path == "location":
             self.new_arr_index_loc()
             vector_val[self.arr_index] = self.value
-            new_val = bone_rest_position.inverted() @ Matrix.LocRotScale(vector_val, None, None)
-            print(vector_val, new_val.translation, self.arr_index)
+            # am I stup8id?
+            trans_rest = Matrix.LocRotScale(bone_rest_position.translation, None, None)
+            new_val = trans_rest.inverted() @ Matrix.LocRotScale(vector_val, None, None)
+            # print(vector_val, new_val.translation, self.arr_index, trans_rest.inverted())
             self.value = new_val.translation[self.arr_index]
             return
         if self.path == "scale":
@@ -340,10 +342,12 @@ class FieldFrame:
             self.new_arr_index_rot_scale()
             # TODO, rest pos invert?
             rot = Euler()
+            rest_rot = Euler()
             rot[self.arr_index] = self.value
-            rot = rot.to_quaternion().to_matrix().to_4x4()
-            print(f"rotation cmd, value: {self.value}, new_val: {(bone_rest_position.inverted() @ rot).to_euler()[self.arr_index]}\ncmd rot: {rot.to_euler()}, rest: {bone_rest_position.to_quaternion()}\n\n")
-            self.value = (bone_rest_position.inverted() @ rot).to_euler()[self.arr_index]
+            rest_rot[self.arr_index] = bone_rest_position.inverted().to_euler()[self.arr_index]
+            rot.rotate(rest_rot)
+            # print(f"rotation cmd, value: {self.value}, new_val: {rot[self.arr_index]}\nrest: {rest_rot}\n\n")
+            self.value = rot[self.arr_index]
             return
 
     def new_arr_index_loc(self):
@@ -543,9 +547,11 @@ class BpyAnim:
 
     def __init__(self, root: bpy.types.Object, scale: float):
         self.root = root
-        self.scale = scale # scale is an equivalent to num_frames
+        self.scale = scale  # scale is an equivalent to num_frames
 
-    def add_keyframe(self, fcurve: bpy.types.FCurve, frame: int, value: float, handles: str = "VECTOR", epsilon: float = 0.0):
+    def add_keyframe(
+        self, fcurve: bpy.types.FCurve, frame: int, value: float, handles: str = "VECTOR", epsilon: float = 0.0
+    ):
         # for some reason using the function isn't letting me use float frame values
         if epsilon:
             keyframe = fcurve.keyframe_points.insert(frame + 1, value)
@@ -609,7 +615,7 @@ class BpyAnim:
             # print(cmd, "not processing anim at this moment")
             return cur_frame
 
-        print(cmd)
+        # print(cmd)
 
         # FieldFrame for all the values the transform sets
         animated_fields = [field for transform in cmd.transforms for field in transform.transform_fields(self.scale)]
@@ -632,7 +638,9 @@ class BpyAnim:
                 else:
                     epsilon = 0
                     last_keyframe.interpolation = "BEZIER"
-                next_keyframe = self.add_keyframe(fcurve, cur_frame + cmd.scale, field_frame.value, handles="FREE", epsilon = epsilon)
+                next_keyframe = self.add_keyframe(
+                    fcurve, cur_frame + cmd.scale, field_frame.value, handles="FREE", epsilon=epsilon
+                )
                 next_keyframe.handle_left = self.convert_hermite_spline(cmd, field_frame, last_keyframe, cur_frame)
             # these would all be set cmds
             else:
@@ -684,7 +692,7 @@ class BpyAnim:
             # why is this needed??
             pose_bone.location = Vector()
             pose_bone.rotation_euler = Vector()
-            pose_bone.scale = Vector((1,1,1))
+            pose_bone.scale = Vector((1, 1, 1))
             script = anim_block.anim_scripts.get(bone_offset, None)
             if not script:
                 continue
@@ -692,7 +700,9 @@ class BpyAnim:
 
             bone_rest_position = get_rest_pos(bone_index)
 
-            print(f"bone start: {bone_index} rest pos \n{bone_rest_position}, \nloc {bone_rest_position.translation}, rot {bone_rest_position.to_euler()}\n")
+            # print(f"bone start: {bone_index} rest pos \n{bone_rest_position}, \nloc {bone_rest_position.inverted().translation}, rot {bone_rest_position.inverted().to_euler()}\n")
+            # print(f"bone inverted: {bone_rest_position.inverted()}")
+            # print("*"*80,"\n\n")
 
             for cmd in script.cmds:
                 cur_frame = self.parse_cmd(anim_data.action, pose_bone, bone_rest_position, cmd, cur_frame)
