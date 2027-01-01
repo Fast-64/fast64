@@ -1,4 +1,4 @@
-from typing import Union, Optional, Callable, Any, List, TypeVar, Generic, cast
+from typing import Union, Optional, Callable, Any, Iterable, List, TypeVar, Generic, cast
 from dataclasses import dataclass
 import functools
 import bpy, mathutils, os, re, copy, math
@@ -18,6 +18,13 @@ from .f3d_material import (
 from .f3d_texture_writer import MultitexManager, TileLoad, maybeSaveSingleLargeTextureSetup
 from .f3d_gbi import *
 from .f3d_bleed import BleedGraphics, get_geo_cmds
+from .flat_shading import (
+    FlatFace,
+    FlatVertexPool,
+    plan_provoking_corners,
+    material_uses_flat_optimization,
+    shade_of,
+)
 
 from ..utility import *
 
@@ -75,6 +82,8 @@ class MeshInfo(Generic[VG]):
         self.edgeValid = {}  # bool given two faces
         self.validNeighbors = {}  # all neighbors of a face with a valid connecting edge
         self.texDimensions = {}  # texture dimensions for each material
+        self.materialOverrides = ()  # see material_uses_flat_optimization
+        self.flatMaterialIndices = set()  # materials the flat shading optimization applies to
 
         self.vertexGroupInfo: VG = groupInfo
 
@@ -83,9 +92,9 @@ def get_original_name(obj: bpy.types.Object):
     return getattr(obj, "original_name", obj.name)
 
 
-def getInfoDict(obj: bpy.types.Object, groupInfo: VG = None) -> MeshInfo[VG]:
+def getInfoDict(obj: bpy.types.Object, groupInfo: VG = None, materialOverrides: Iterable = ()) -> MeshInfo[VG]:
     try:
-        return getInfoDict_impl(obj, groupInfo)
+        return getInfoDict_impl(obj, groupInfo, materialOverrides)
     except:
         print(f"Error in getInfoDict_impl(obj name = {get_original_name(obj)!r})")
         raise
@@ -132,7 +141,7 @@ def check_face_materials(
             )
 
 
-def getInfoDict_impl(obj: bpy.types.Object, groupInfo: VG) -> MeshInfo[VG]:
+def getInfoDict_impl(obj: bpy.types.Object, groupInfo: VG, materialOverrides: Iterable) -> MeshInfo[VG]:
     mesh: bpy.types.Mesh = obj.data
     material_slots = obj.material_slots
     if len(mesh.materials) == 0 or len(material_slots) == 0:
@@ -151,6 +160,7 @@ def getInfoDict_impl(obj: bpy.types.Object, groupInfo: VG) -> MeshInfo[VG]:
         mesh.calc_normals_split()
 
     infoDict = MeshInfo(groupInfo)
+    infoDict.materialOverrides = materialOverrides
 
     vertDict = infoDict.vert
     edgeDict = infoDict.edge
@@ -190,6 +200,19 @@ def getInfoDict_impl(obj: bpy.types.Object, groupInfo: VG) -> MeshInfo[VG]:
         for loopIndex in face.loops:
             convertInfo = LoopConvertInfo(uv_data, obj, obj.material_slots[face.material_index].material)
             f3dVertDict[loopIndex] = getF3DVert(mesh.loops[loopIndex], face, convertInfo, mesh)
+
+    # Not for OoT skeletons, the ones with groupInfo. They load vertices of several bones
+    # themselves, and skinned limbs keep normals in SkinLimbModif structures.
+    if bpy.context.scene.optimizeFlatShading and groupInfo is None:
+        f3d = get_F3D_GBI()
+        infoDict.flatMaterialIndices = {
+            index
+            for index, slot in enumerate(material_slots)
+            if slot.material is not None
+            and slot.material.is_f3d
+            and material_uses_flat_optimization(slot.material, f3d, materialOverrides)
+        }
+
     for face in mesh.loop_triangles:
         for edgeKey in face.edge_keys:
             for otherFace in edgeDict[edgeKey]:
@@ -696,6 +719,12 @@ def saveTriangleStrip(triConverter, faces, faceSTOffsets, mesh, terminateDL):
     possibleFaces = []
     lastEdgeKey = None
     infoDict = triConverter.triConverterInfo.infoDict
+
+    if faces[0].material_index in infoDict.flatMaterialIndices:
+        triConverter.addFlatShadedFaces(faces, faceSTOffsets)
+        triConverter.finish(terminateDL)
+        return triConverter.currentGroupIndex
+
     neighborFace = getLowestUnvisitedNeighborCountFace(unvisitedFaces, infoDict)
 
     while len(visitedFaces) < len(faces):
@@ -931,7 +960,7 @@ class TriangleConverter:
             self.vertBuffer: list[BufferVertex] = existingVertexData
         self.existingVertexMaterialRegions = existingVertexMaterialRegions
         self.bufferStart = len(self.vertBuffer)
-        self.vertexBufferTriangles = []  # [(index0, index1, index2)]
+        self.vertexBufferTriangles = []  # see createTriangleCommands
 
         self.triGroup = triGroup
         self.triList = triGroup.triList
@@ -943,6 +972,8 @@ class TriangleConverter:
         self.texDimensions = texDimensions
         self.isPointSampled = isTexturePointSampled(material)
         self.tex_scale = material.f3d_mat.tex_scale
+
+        self.flatPool = FlatVertexPool()
 
     def vertInBuffer(self, bufferVert, material_index):
         if self.existingVertexMaterialRegions is None:
@@ -973,6 +1004,9 @@ class TriangleConverter:
         return bufferVert
 
     def processGeometry(self):
+        if bpy.context.scene.poisonFlatShading:
+            self.flatPool.poison_unread_shades()
+
         # Sort verts by limb index, then load current limb verts
         bufferStart = self.bufferStart
         bufferEnd = self.bufferStart
@@ -1165,10 +1199,94 @@ class TriangleConverter:
         if len(self.vertBuffer) + len(addedVerts) > self.triConverterInfo.f3d.vert_load_size:
             self.processGeometry()
             self.vertBuffer = self.vertBuffer[: self.bufferStart] + allVerts
-            self.vertexBufferTriangles = [triIndices]
+            self.vertexBufferTriangles = [(triIndices, 0)]
         else:
             self.vertBuffer.extend(addedVerts)
-            self.vertexBufferTriangles.append(triIndices)
+            self.vertexBufferTriangles.append((triIndices, 0))
+
+    def addFlatShadedFaces(self, faces: list[bpy.types.MeshLoopTriangle], faceSTOffsets: list | None):
+        """Add all faces of a flat shaded material, sharing vertices that differ only in shade.
+
+        Always continues with the face that adds the fewest vertices to the current buffer.
+        Among those it takes the one with the fewest undrawn faces around its vertices, so that
+        vertices are finished off instead of being loaded again later.
+        """
+        infoDict = self.triConverterInfo.infoDict
+        stOffsets = [None] * len(faces) if faceSTOffsets is None else faceSTOffsets
+        pool = self.flatPool = FlatVertexPool(self.getInheritedVerts(faces[0].material_index))
+
+        flatFaces: list[FlatFace] = []
+        undrawnAt: dict[tuple, dict[int, None]] = {}  # dicts are ordered sets, for reproducible exports
+        for index, (face, stOffset) in enumerate(zip(faces, stOffsets)):
+            keys = tuple(pool.key_of(infoDict.f3dVert[loopIndex], stOffset) for loopIndex in face.loops)
+            # If the loops disagree (smooth normals on a flat material) the first one wins,
+            # which is the one that gets drawn without this.
+            flatFaces.append(FlatFace(keys, shade_of(infoDict.f3dVert[face.loops[0]])))
+            for key in keys:
+                undrawnAt.setdefault(key, {})[index] = None
+        plan_provoking_corners(flatFaces)
+
+        def undrawnAround(index: int) -> int:
+            return sum(len(undrawnAt[key]) for key in flatFaces[index].keys)
+
+        def rank(index: int) -> tuple:
+            newVerts, usesUpVert, _ = pool.corner_cost(flatFaces[index])
+            return newVerts, undrawnAround(index), usesUpVert, index
+
+        def touching(keys) -> dict[int, None]:
+            return {index: None for key in keys for index in undrawnAt.get(key, ())}
+
+        drawn = [False] * len(faces)
+        # Where to go on when no undrawn face touches the buffer
+        starts = iter(sorted(range(len(faces)), key=lambda index: (undrawnAround(index), index)))
+        nearby = touching(pool.by_key)
+        for _ in faces:
+            index = min(nearby, key=rank) if nearby else next(index for index in starts if not drawn[index])
+            if len(self.vertBuffer) + pool.corner_cost(flatFaces[index])[0] > self.triConverterInfo.f3d.vert_load_size:
+                self.processGeometry()
+                self.vertBuffer = self.vertBuffer[: self.bufferStart]
+                self.vertexBufferTriangles = []
+                pool.reset()
+                # Go on next to what was just drawn, though only inherited vertices are left to share
+                if nearby:
+                    index = min(nearby, key=rank)
+                nearby = touching(pool.by_key)
+
+            self.addFlatShadedFace(faces[index], flatFaces[index], stOffsets[index])
+            drawn[index] = True
+            for key in flatFaces[index].keys:
+                undrawnAt[key].pop(index, None)
+            nearby.pop(index, None)
+            nearby.update(touching(flatFaces[index].keys))
+            for otherFace in infoDict.validNeighbors[faces[index]]:
+                infoDict.validNeighbors[otherFace].remove(faces[index])
+
+    def getInheritedVerts(self, materialIndex: int) -> list[tuple[int, F3DVert]]:
+        """Vertices of a parent limb that this material can use, same rule as vertInBuffer."""
+        start, end = 0, self.bufferStart
+        if self.existingVertexMaterialRegions is not None:
+            start, end = self.existingVertexMaterialRegions.get(materialIndex, (0, 0))
+        return [(index, self.vertBuffer[index].f3dVert) for index in range(start, end)]
+
+    def addFlatShadedFace(self, face: bpy.types.MeshLoopTriangle, flatFace: FlatFace, stOffset):
+        """Reuse buffer vertices where shade allows it, claiming the provoking one."""
+        pool = self.flatPool
+        flag = pool.corner_cost(flatFace)[-1]
+        indices = [0, 0, 0]
+        # The provoking corner goes first: it may claim a vertex the others could reuse.
+        for corner in (flag, (flag + 1) % 3, (flag + 2) % 3):
+            key = flatFace.keys[corner]
+            slot = pool.provokable(key, flatFace.shade) if corner == flag else pool.reusable(key)
+            if slot is None:
+                loop = self.triConverterInfo.mesh.loops[face.loops[corner]]
+                bufferVert = self.getBufferVert(loop, face, None)
+                bufferVert.f3dVert.stOffset = stOffset
+                slot = pool.add(len(self.vertBuffer), bufferVert.f3dVert, key)
+                self.vertBuffer.append(bufferVert)
+            if corner == flag:
+                pool.claim(slot, flatFace.shade)
+            indices[corner] = slot.index
+        self.vertexBufferTriangles.append((indices, flag))
 
     def finish(self, terminateDL):
         if len(self.vertexBufferTriangles) > 0:
@@ -1296,21 +1414,23 @@ def getLoopColor(loop: bpy.types.MeshLoop, mesh: bpy.types.Mesh) -> Vector:
 
 
 def createTriangleCommands(triangles, vertexBuffer, useSP2Triangle):
-    triangles = copy.deepcopy(triangles)
+    """`triangles` is a list of (three BufferVertex or buffer indices, flag), where flag
+    selects the provoking vertex for flat shading and is 0 for everything else."""
     commands = []
 
     def getIndices(tri):
-        return [vertexBuffer.index(v) for v in tri]
+        verts, flag = tri
+        return [v if isinstance(v, int) else vertexBuffer.index(v) for v in verts] + [flag]
 
     t = 0
     while t < len(triangles):
         firstTriIndices = getIndices(triangles[t])
         t += 1
         if useSP2Triangle and t < len(triangles):
-            commands.append(SP2Triangles(*firstTriIndices, 0, *getIndices(triangles[t]), 0))
+            commands.append(SP2Triangles(*firstTriIndices, *getIndices(triangles[t])))
             t += 1
         else:
-            commands.append(SP1Triangle(*firstTriIndices, 0))
+            commands.append(SP1Triangle(*firstTriIndices))
 
     return commands
 
@@ -2032,12 +2152,37 @@ def f3d_writer_register():
     bpy.types.Scene.matWriteMethod = bpy.props.EnumProperty(items=enumMatWriteMethod)
     bpy.types.Scene.DLExportPath = bpy.props.StringProperty(name="Directory", subtype="FILE_PATH")
     bpy.types.Scene.DLTexDir = bpy.props.StringProperty(name="Include Path", default="levels/bob")
+    bpy.types.Scene.optimizeFlatShading = bpy.props.BoolProperty(
+        name="Optimize Flat Shaded Vertices",
+        description=(
+            "For materials with smooth shading disabled, share vertices across hard edges and pick "
+            "a provoking vertex per triangle, instead of loading one vertex per normal.\n"
+            "Made for the real microcode. GLideN64 in HLE mode does flat shading differently, so "
+            "models exported with this look wrong there.\n"
+            "With point lights, a triangle may be lit from another one of its corners.\n"
+            "Materials with texture gen, light to alpha, fresnel, specular or ambient occlusion are "
+            "exported as usual. Has no effect on original F3D"
+        ),
+        default=False,
+    )
+    bpy.types.Scene.poisonFlatShading = bpy.props.BoolProperty(
+        name="Poison Unread Shade Values",
+        description=(
+            "Debug aid for the flat shading optimization. Writes a deliberately wrong shade into "
+            "vertices that provide shade to no triangle, so a wrong provoking vertex shows up as a "
+            "magenta or wrongly lit face instead of a subtle shading difference.\n"
+            "Do not use for a real export"
+        ),
+        default=False,
+    )
 
 
 def f3d_writer_unregister():
     for cls in reversed(f3d_writer_classes):
         unregister_class(cls)
 
+    del bpy.types.Scene.poisonFlatShading
+    del bpy.types.Scene.optimizeFlatShading
     del bpy.types.Scene.DLTexDir
     del bpy.types.Scene.DLExportPath
     del bpy.types.Scene.matWriteMethod

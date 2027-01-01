@@ -474,7 +474,7 @@ def convertArmatureToGeolayout(armatureObj, obj, convertTransformMatrix, camera,
     if len(armatureObj.children) == 0:
         raise PluginError("No mesh parented to armature.")
 
-    infoDict = getInfoDict(obj)
+    infoDict = getInfoDict(obj, materialOverrides=getAllMaterialOverrides(armatureObj))
 
     # Find start bone, which is not root. Root is the start for animation.
     startBoneNames = findStartBones(armatureObj)
@@ -1991,7 +1991,7 @@ def processBone(
                             + ", the switch option armature has no mesh children."
                         )
                     optionObj = optionObjs[0]
-                    optionInfoDict = getInfoDict(optionObj)
+                    optionInfoDict = getInfoDict(optionObj, materialOverrides=infoDict.materialOverrides)
                     processBone(
                         fModel,
                         name,
@@ -2071,6 +2071,33 @@ def processSwitchBoneMatOverrides(materialOverrides, switchBone):
             )
         elif switchOption.switchType == "Draw Layer":
             materialOverrides.append((None, (), int(switchOption.drawLayer), "All"))
+
+
+def getAllMaterialOverrides(armatureObj):
+    """Every material override that can reach the meshes of this armature and its switch options.
+
+    Overrides draw the triangle lists of the original material, so the flat shading
+    optimization has to know about them before those are written. Unfinished options are
+    skipped, processSwitchBoneMatOverrides reports them if they are actually exported.
+    """
+    if not bpy.context.scene.optimizeFlatShading:
+        return []
+
+    armatures = [armatureObj]
+    getAllArmatures(armatureObj, armatures)
+    materialOverrides = []
+    for armature in armatures:
+        for bone in armature.data.bones:
+            if bone.geo_cmd != "Switch":
+                continue
+            for option in bone.switch_options:
+                if option.switchType == "Material" and option.materialOverride is not None:
+                    isSpecific = option.materialOverrideType == "Specific"
+                    listed = option.specificOverrideArray if isSpecific else option.specificIgnoreArray
+                    materialOverrides.append(
+                        (option.materialOverride, [item.material for item in listed], None, option.materialOverrideType)
+                    )
+    return materialOverrides
 
 
 def getGroupIndex(vert, armatureObj, obj):
